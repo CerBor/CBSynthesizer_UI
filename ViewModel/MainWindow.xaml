@@ -1,0 +1,40 @@
+﻿<Window x:Class="CBSynthesizer_UI.Model.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:CBSynthesizer_UI.Model"
+        mc:Ignorable="d"
+        Title="MainWindow" Height="450" Width="800">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.Row="0" Grid.ColumnSpan="3" HorizontalAlignment="Center" Orientation="Horizontal">
+            <Label>Тут будет лого</Label>
+            <Label>Синтезатор</Label>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Top">
+            <Image x:Name="waveform" MinWidth="256" MinHeight="64" Width="256" Height="64" />
+            <Button x:Name="loadAudioButton" Command="local:WindowCommands.LoadAudio">Загрузить аудио</Button>
+            <Image x:Name="waveformDraw"
+                   MinWidth="{Binding WaveformWidth}" 
+                   MinHeight="{Binding WaveformHeight}"
+                   Width="{Binding WaveformWidth}"
+                   Height="{Binding WaveformHeight}"
+                   RenderOptions.BitmapScalingMode="Linear"
+                   MouseLeftButtonDown="waveformDraw_MouseDown"
+                   MouseLeftButtonUp="waveformDraw_MouseUp"
+                   MouseMove="waveformDraw_MouseMove"/>
+        </StackPanel>
+    </Grid>
+</Window>
