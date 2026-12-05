@@ -78,15 +78,20 @@ namespace CBSynthesizer_UI.Model
         private void InitializeBitmap(int w, int h)
         {
             _pixels = new byte[w * h * 4];
-            // Белый фон (B=G=R=A=255)
+            // «Бумага»: 255 — нет чернил, 0 — максимум чернил.
             for (int i = 0; i < _pixels.Length; i += 4)
             {
                 _pixels[i + 3] = 255;
-                _pixels[i] = _pixels[i + 1] = _pixels[i + 2] = 155;
+                _pixels[i] = _pixels[i + 1] = _pixels[i + 2] = 255;
             }
 
+            _rowPalette = BuildPalette(h);
+            BuildInkCurve();
+
             _bitmap = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgra32, null);
-            _bitmap.WritePixels(new Int32Rect(0, 0, w, h), _pixels, w * 4, 0);
+            _display = new byte[w * h * 4];
+            ColorizeRegion(0, 0, w, h);
+            _bitmap.WritePixels(new Int32Rect(0, 0, w, h), _display, w * 4, 0);
             waveformDraw.Source = _bitmap;
 
             _undoStack.Clear();
@@ -147,8 +152,14 @@ namespace CBSynthesizer_UI.Model
         }
 
         // ===== Данные =====
+        // _pixels хранит ТОЛЬКО «количество чернил» (оттенки серого):
+        // 255 — бумага, 0 — максимум. Цвет пикселям не назначается, он
+        // появляется лишь при выводе на экран (см. ColorizeRegion).
         private byte[] _pixels;   // Bgra32: width*height*4, единственный источник правды
+        private byte[] _display = null!;  // Bgra32: то, что реально показываем (цвет по градиенту)
         private WriteableBitmap _bitmap;
+        private Color[] _rowPalette = Array.Empty<Color>(); // цвет для каждой строки холста
+        private readonly double[] _inkFactor = new double[256]; // серый -> яркость
 
         // ===== Инструмент =====
         private enum ToolKind { Pencil, Eraser, Fill }
@@ -310,11 +321,110 @@ namespace CBSynthesizer_UI.Model
             _frameDirty = default;
             if (x1 <= x0 || y1 <= y0) return;
 
+            ColorizeRegion(x0, y0, x1, y1);
+
             _bitmap.WritePixels(
                 new Int32Rect(x0, y0, x1 - x0, y1 - y0),
-                _pixels,
-                waveformWidth * 4,                                 // stride исходного буфера
+                _display,
+                waveformWidth * 4,                                 // stride буфера отображения
                 (y0 * waveformWidth + x0) * 4);                    // offset до нужной точки
+        }
+
+        // ============================================================
+        //  Градиент отображения
+        // ============================================================
+        // Цвета подобраны по референсу: сверху сине-фиолетовый, ближе к
+        // середине — циан/белый, ниже — зелёный и жёлто-оливковый.
+        private static readonly (double Pos, byte R, byte G, byte B)[] PaletteStops =
+        {
+            (0.00, 0x06, 0x05, 0x14),
+            (0.07, 0x1e, 0x0a, 0x5a),
+            (0.16, 0x24, 0x22, 0xc8),
+            (0.27, 0x00, 0x66, 0xff),
+            (0.37, 0x00, 0xc8, 0xff),
+            (0.45, 0x7a, 0xf0, 0xff),
+            (0.50, 0xdc, 0xff, 0xf0),
+            (0.56, 0x9a, 0xff, 0x80),
+            (0.64, 0x30, 0xe0, 0x20),
+            (0.74, 0x90, 0xd8, 0x00),
+            (0.85, 0xc0, 0xb0, 0x00),
+            (0.93, 0x8a, 0x70, 0x00),
+            (1.00, 0x3a, 0x2e, 0x00),
+        };
+
+        private static Color[] BuildPalette(int height)
+        {
+            var palette = new Color[height];
+            for (int y = 0; y < height; y++)
+            {
+                double t = height <= 1 ? 0.0 : (double)y / (height - 1);
+                palette[y] = SamplePalette(t);
+            }
+            return palette;
+        }
+
+        private static Color SamplePalette(double t)
+        {
+            t = Math.Clamp(t, 0.0, 1.0);
+            for (int i = 0; i < PaletteStops.Length - 1; i++)
+            {
+                var a = PaletteStops[i];
+                var b = PaletteStops[i + 1];
+                if (t > b.Pos) continue;
+
+                double span = b.Pos - a.Pos;
+                double u = span <= 0 ? 0 : (t - a.Pos) / span;
+                return Color.FromRgb(Lerp(a.R, b.R, u), Lerp(a.G, b.G, u), Lerp(a.B, b.B, u));
+            }
+
+            var last = PaletteStops[^1];
+            return Color.FromRgb(last.R, last.G, last.B);
+        }
+
+        private static byte Lerp(byte a, byte b, double t)
+            => (byte)Math.Round(a + (b - a) * t);
+
+        // Кривая «количество чернил -> яркость». Небольшая подложка (0.03)
+        // оставляет у фона едва заметный оттенок строки, как на референсе.
+        private void BuildInkCurve()
+        {
+            for (int gray = 0; gray < 256; gray++)
+            {
+                double ink = (255 - gray) / 255.0;
+                double k = Math.Pow(ink, 0.7);
+                _inkFactor[gray] = 0.03 + 0.97 * k;
+            }
+        }
+
+        // Пересчитывает цвет для прямоугольной области из _pixels в _display.
+        // Сами пиксели (_pixels) при этом не меняются — меняется только
+        // отображение: оттенок берётся из вертикального градиента, а
+        // яркость — из «количества чернил» в пикселе.
+        private void ColorizeRegion(int x0, int y0, int x1, int y1)
+        {
+            x0 = Math.Max(0, x0);
+            y0 = Math.Max(0, y0);
+            x1 = Math.Min(waveformWidth, x1);
+            y1 = Math.Min(waveformHeight, y1);
+            if (x1 <= x0 || y1 <= y0) return;
+
+            for (int y = y0; y < y1; y++)
+            {
+                Color hue = _rowPalette[y];
+                double hb = hue.B, hg = hue.G, hr = hue.R;
+
+                for (int x = x0; x < x1; x++)
+                {
+                    int i = (y * waveformWidth + x) * 4;
+                    int gray = (_pixels[i] + _pixels[i + 1] + _pixels[i + 2]) / 3;
+                    double f = _inkFactor[gray];
+
+                    _display[i] = (byte)(hb * f);       // B
+                    _display[i + 1] = (byte)(hg * f);   // G
+                    _display[i + 2] = (byte)(hr * f);   // R
+                    _display[i + 3] = 255;              // A
+                }
+            }
         }
 
         private void waveformDraw_MouseDown(object sender, MouseButtonEventArgs e)
@@ -444,7 +554,10 @@ namespace CBSynthesizer_UI.Model
                 Buffer.BlockCopy(region, y * r.Width * 4,
                                  _pixels, ((r.Y + y) * waveformWidth + r.X) * 4,
                                  r.Width * 4);
-            _bitmap.WritePixels(r, region, r.Width * 4, 0);
+
+            ColorizeRegion(r.X, r.Y, r.X + r.Width, r.Y + r.Height);
+            _bitmap.WritePixels(r, _display, waveformWidth * 4,
+                                (r.Y * waveformWidth + r.X) * 4);
         }
 
         private void LoadAudio_Executed(object sender, ExecutedRoutedEventArgs e)
