@@ -12,4 +12,10 @@
     <PackageReference Include="NAudio" Version="2.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Reference Include="NAudio.WaveFormRenderer">
+      <HintPath>..\GitRepos_\WaveFormRenderer\WaveFormRenderer\bin\Debug\netcoreapp3.1\NAudio.WaveFormRenderer.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
 </Project>
