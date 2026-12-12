@@ -2,7 +2,6 @@
 using Microsoft.Win32;
 using NAudio;
 using NAudio.Wave;
-using NAudio.WaveFormRenderer;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -27,10 +26,6 @@ namespace CBSynthesizer_UI.Model
     /// </summary>
     public partial class MainWindow : Window
     {
-        private readonly WaveFormRenderer waveFormRenderer;
-        private PeakProvider peakProvider;
-        private readonly WaveFormRendererSettings standardSettings;
-
         //private WriteableBitmap writeableBitmap;
         internal int waveformWidth = 512;
         internal int waveformHeight = 512;
@@ -42,9 +37,6 @@ namespace CBSynthesizer_UI.Model
         {
             InitializeComponent();
             waveformDraw.Cursor = Cursors.Pen;
-            waveFormRenderer = new WaveFormRenderer();
-            peakProvider = new MaxPeakProvider();
-            standardSettings = new StandardWaveFormRendererSettings() { Name = "Standard", Width=256, BottomHeight=64, BackgroundColor = System.Drawing.Color.Transparent };
             InitializeBitmap(waveformWidth, waveformHeight);
             InitializeBrushDatabase();
 
@@ -54,13 +46,6 @@ namespace CBSynthesizer_UI.Model
             for (int i = 0; i < buf.Length; i += 4)
             { buf[i] = 255; buf[i + 1] = 255; buf[i + 2] = 255; buf[i + 3] = 255; }
             writeableBitmap.WritePixels(new Int32Rect(0, 0, waveformWidth, waveformHeight), buf, waveformWidth * 4, 0);*/
-
-            CommandBinding binding = new CommandBinding
-            {
-                Command = WindowCommands.LoadAudio
-            };
-            binding.Executed += LoadAudio_Executed;
-            loadAudioButton.CommandBindings.Add(binding);
 
             CommandBinding undoBinding = new CommandBinding();
             undoBinding.Command = WindowCommands.Undo;
@@ -957,6 +942,8 @@ namespace CBSynthesizer_UI.Model
                 audioStatusText.Text =
                     $"Готово: {Path.GetFileName(dialog.FileName)}\n" +
                     $"{seconds:F2} с · 44100 Гц · моно 16 бит";
+
+                ShowSpectrogram(dialog.FileName);
             }
             catch (Exception ex)
             {
@@ -967,6 +954,20 @@ namespace CBSynthesizer_UI.Model
             {
                 Mouse.OverrideCursor = null;
             }
+        }
+
+        private void ShowSpectrogram(string wavPath)
+        {
+            const int width = 256;
+            const int height = 128;
+
+            byte[] pixels = SpectrogramAudioRenderer.ComputeSpectrogram(wavPath, width, height);
+            var bitmap = BitmapSource.Create(
+                width, height, 96, 96,
+                PixelFormats.Bgra32, null, pixels, width * 4);
+            bitmap.Freeze();
+
+            waveform.Source = bitmap;
         }
 
         private void PlayAudio_Click(object sender, RoutedEventArgs e)
@@ -1013,38 +1014,6 @@ namespace CBSynthesizer_UI.Model
         {
             StopPlayback();
             base.OnClosed(e);
-        }
-
-        private void LoadAudio_Executed(object sender, ExecutedRoutedEventArgs e)
-        {
-            //Image image = null;
-            OpenFileDialog openFileDialog = new OpenFileDialog
-            {
-                Title = "Выберите изображение",
-                Filter = 
-                 "Все файлы|*.mp3",
-                Multiselect = false,          // только один файл
-                CheckFileExists = true,
-                CheckPathExists = true,
-                InitialDirectory = @"G:\"
-            };
-
-            if (openFileDialog.ShowDialog() == true)
-            {
-                MessageBox.Show(openFileDialog.FileName);
-                try
-                {
-                    using (var waveStream = new AudioFileReader(openFileDialog.FileName))
-                    {
-                        waveform.Source = ConvertToBitmapImage(waveFormRenderer.Render(waveStream, peakProvider, standardSettings));
-                    }
-                }
-                catch (Exception exception)
-                {
-                    MessageBox.Show(exception.Message);
-                }
-            }
-            
         }
 
         private void UpdateZoom()

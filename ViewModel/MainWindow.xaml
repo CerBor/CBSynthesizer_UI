@@ -132,11 +132,10 @@
             <TextBlock x:Name="audioStatusText" TextWrapping="Wrap"
                        Margin="0,8,0,0" />
 
-            <TextBlock Text="Загруженное аудио:" Margin="0,16,0,0" />
-            <Image x:Name="waveform" MinWidth="256" MinHeight="64"
-                   Width="256" Height="64" Margin="0,4,0,0" />
-            <Button x:Name="loadAudioButton" Command="local:WindowCommands.LoadAudio"
-                    Content="Загрузить аудио" Margin="0,4,0,0" />
+            <TextBlock Text="Спектрограмма рендера:" Margin="0,16,0,0" />
+            <Image x:Name="waveform" MinWidth="256" MinHeight="128"
+                   Width="256" Height="128" Margin="0,4,0,0"
+                   RenderOptions.BitmapScalingMode="Linear" />
         </StackPanel>
     </Grid>
 </Window>

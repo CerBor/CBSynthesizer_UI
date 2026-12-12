@@ -11,6 +11,17 @@ namespace CBSynthesizer_UI.Model
     /// </summary>
     public static class SpectrogramAudioRenderer
     {
+        // Цветовая шкала спектрограммы: чёрный -> фиолетовый -> оранжевый -> жёлтый.
+        private static readonly (double R, double G, double B)[] HeatStops =
+        {
+            (0, 0, 0),
+            (48, 0, 84),
+            (140, 12, 120),
+            (220, 80, 30),
+            (255, 200, 60),
+            (255, 255, 230)
+        };
+
         /// <param name="pixels">Bgra32-буфер, где 255 — «бумага», 0 — максимум чернил.</param>
         /// <param name="width">Ширина изображения (число кадров).</param>
         /// <param name="height">Высота изображения (число частотных полос).</param>
@@ -130,6 +141,117 @@ namespace CBSynthesizer_UI.Model
             writer.Flush();
 
             return (double)totalSamples / sampleRate;
+        }
+
+        /// <summary>
+        /// Строит спектрограмму готового WAV-файла для отображения.
+        /// Ось X — время, ось Y — частота (сверху высокие), цвет — громкость.
+        /// </summary>
+        /// <returns>Bgra32-буфер размером width * height * 4.</returns>
+        public static byte[] ComputeSpectrogram(string wavPath, int width, int height)
+        {
+            if (width <= 0 || height <= 0)
+                throw new ArgumentException("Некорректный размер спектрограммы.");
+
+            float[] samples;
+            using (var reader = new AudioFileReader(wavPath))
+            {
+                int total = (int)Math.Min(int.MaxValue, reader.Length / 4);
+                if (total <= 0) return new byte[width * height * 4];
+
+                samples = new float[total];
+                int read = 0;
+                while (read < total)
+                {
+                    int n = reader.Read(samples, read, total - read);
+                    if (n <= 0) break;
+                    read += n;
+                }
+
+                if (read < total) Array.Resize(ref samples, read);
+            }
+
+            if (samples.Length == 0) return new byte[width * height * 4];
+
+            int fftSize = 1024;
+            while (fftSize > samples.Length && fftSize > 64) fftSize >>= 1;
+
+            int half = fftSize / 2;
+            var window = new double[fftSize];
+            for (int n = 0; n < fftSize; n++)
+                window[n] = 0.5 - 0.5 * Math.Cos(2.0 * Math.PI * n / (fftSize - 1));
+
+            var re = new double[fftSize];
+            var im = new double[fftSize];
+            var db = new double[width * height];
+            double maxDb = double.NegativeInfinity;
+
+            for (int x = 0; x < width; x++)
+            {
+                Array.Clear(re, 0, fftSize);
+                Array.Clear(im, 0, fftSize);
+
+                int center = (int)((long)x * (samples.Length - 1) / Math.Max(1, width - 1));
+                int start = center - fftSize / 2;
+
+                for (int n = 0; n < fftSize; n++)
+                {
+                    int index = start + n;
+                    if (index < 0 || index >= samples.Length) continue;
+                    re[n] = samples[index] * window[n];
+                }
+
+                Fft.Transform(re, im, inverse: false);
+
+                for (int row = 0; row < height; row++)
+                {
+                    double fraction = height <= 1 ? 0.0 : 1.0 - (double)row / (height - 1);
+                    int bin = (int)Math.Round(fraction * half);
+                    if (bin < 1) bin = 1;
+                    if (bin >= half) bin = half - 1;
+
+                    double magnitude = Math.Sqrt(re[bin] * re[bin] + im[bin] * im[bin]);
+                    double value = 20.0 * Math.Log10(magnitude + 1e-9);
+                    db[row * width + x] = value;
+                    if (value > maxDb) maxDb = value;
+                }
+            }
+
+            double floorDb = maxDb - 80.0;
+            var pixels = new byte[width * height * 4];
+
+            for (int row = 0; row < height; row++)
+                for (int x = 0; x < width; x++)
+                {
+                    double t = maxDb <= floorDb
+                        ? 0.0
+                        : (db[row * width + x] - floorDb) / (maxDb - floorDb);
+                    t = Math.Pow(Math.Clamp(t, 0.0, 1.0), 0.8);
+
+                    HeatColor(t, out byte b, out byte g, out byte r);
+                    int i = (row * width + x) * 4;
+                    pixels[i] = b;
+                    pixels[i + 1] = g;
+                    pixels[i + 2] = r;
+                    pixels[i + 3] = 255;
+                }
+
+            return pixels;
+        }
+
+        private static void HeatColor(double t, out byte b, out byte g, out byte r)
+        {
+            t = Math.Clamp(t, 0.0, 1.0);
+            double pos = t * (HeatStops.Length - 1);
+            int index = Math.Min((int)pos, HeatStops.Length - 2);
+            double u = pos - index;
+
+            var a = HeatStops[index];
+            var c = HeatStops[index + 1];
+
+            r = (byte)Math.Round(a.R + (c.R - a.R) * u);
+            g = (byte)Math.Round(a.G + (c.G - a.G) * u);
+            b = (byte)Math.Round(a.B + (c.B - a.B) * u);
         }
     }
 
