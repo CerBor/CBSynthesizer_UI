@@ -41,6 +41,7 @@ namespace CBSynthesizer_UI.Model
         public MainWindow()
         {
             InitializeComponent();
+            waveformDraw.Cursor = Cursors.Pen;
             waveFormRenderer = new WaveFormRenderer();
             peakProvider = new MaxPeakProvider();
             standardSettings = new StandardWaveFormRendererSettings() { Name = "Standard", Width=256, BottomHeight=64, BackgroundColor = System.Drawing.Color.Transparent };
@@ -93,6 +94,7 @@ namespace CBSynthesizer_UI.Model
 
             _bitmap = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgra32, null);
             _display = new byte[w * h * 4];
+            _eraserMask = new byte[w * h];
             ColorizeRegion(0, 0, w, h);
             _bitmap.WritePixels(new Int32Rect(0, 0, w, h), _display, w * 4, 0);
             waveformDraw.Source = _bitmap;
@@ -160,6 +162,7 @@ namespace CBSynthesizer_UI.Model
         // появляется лишь при выводе на экран (см. ColorizeRegion).
         private byte[] _pixels;   // Bgra32: width*height*4, единственный источник правды
         private byte[] _display = null!;  // Bgra32: то, что реально показываем (цвет по градиенту)
+        private byte[] _eraserMask = Array.Empty<byte>(); // максимум стирания за текущий штрих
         private WriteableBitmap _bitmap;
         private Color[] _rowPalette = Array.Empty<Color>(); // цвет для каждой строки холста
         private readonly double[] _inkFactor = new double[256]; // серый -> яркость
@@ -179,6 +182,9 @@ namespace CBSynthesizer_UI.Model
         };
         private readonly Random _rng = new();
         private bool _updatingBrushUi;
+        private double _eraserSize = 10.0;
+        private double _eraserOpacity = 1.0;
+        private double _eraserHardness = 1.0;
         private double _zoom = 1.0;
 
         // ===== Аудио =====
@@ -229,13 +235,36 @@ namespace CBSynthesizer_UI.Model
             _pixels[i + 3] = 255; // фон непрозрачный
         }
 
+        // Стирание работает от снимка начала штриха и берёт максимум
+        // покрытия: прозрачность ластика не «накапливается» при ведении.
+        private void ErasePixel(int x, int y, byte a)
+        {
+            if ((uint)x >= (uint)waveformWidth || (uint)y >= (uint)waveformHeight) return;
+            if (a == 0) return;
+
+            int p = y * waveformWidth + x;
+            if (a <= _eraserMask[p]) return;
+            _eraserMask[p] = a;
+
+            int i = p * 4;
+            int inv = 255 - a;
+            byte[] src = _strokeSnapshot ?? _pixels;
+
+            _pixels[i] = (byte)((255 * a + src[i] * inv) / 255);
+            _pixels[i + 1] = (byte)((255 * a + src[i + 1] * inv) / 255);
+            _pixels[i + 2] = (byte)((255 * a + src[i + 2] * inv) / 255);
+            _pixels[i + 3] = 255;
+        }
+
         // Ставит один отпечаток активной кисти (или ластика) в точке (cx, cy).
         private void StampBrush(int cx, int cy, bool erase)
         {
             BrushPreset brush = _activeBrush;
-            double radius = Math.Max(0.5, brush.Size);
+            double radius = Math.Max(0.5, erase ? _eraserSize : brush.Size);
             Color color = erase ? Colors.White : _brushColor;
-            byte opacity = (byte)Math.Clamp((int)Math.Round(brush.Opacity * 255.0), 1, 255);
+            byte opacity = erase
+                ? (byte)Math.Clamp((int)Math.Round(_eraserOpacity * 255.0), 1, 255)
+                : (byte)Math.Clamp((int)Math.Round(brush.Opacity * 255.0), 1, 255);
 
             if (!erase && brush.Kind == BrushKind.Spray)
             {
@@ -269,7 +298,11 @@ namespace CBSynthesizer_UI.Model
                         double dist = Math.Sqrt(dx * dx + dy * dy);
                         if (dist > outer) continue;
 
-                        if (soft)
+                        if (erase)
+                        {
+                            coverage = EraserCoverage(dist, radius, _eraserHardness);
+                        }
+                        else if (soft)
                         {
                             // Плавное затухание от центра к краю.
                             double t = Math.Clamp(dist / radius, 0.0, 1.0);
@@ -285,11 +318,28 @@ namespace CBSynthesizer_UI.Model
                     if (coverage <= 0) continue;
 
                     byte a = (byte)(coverage * opacity);
-                    BlendPixel(x, y, color.B, color.G, color.R, a);
+                    if (erase)
+                        ErasePixel(x, y, a);
+                    else
+                        BlendPixel(x, y, color.B, color.G, color.R, a);
                 }
 
             MarkDirty(ref _frameDirty, x0, y0, x1, y1);
             MarkDirty(ref _strokeDirty, x0, y0, x1, y1);
+        }
+
+        // Ластик: жёсткость управляет шириной мягкого края.
+        // hardness = 1 — почти жёсткий край, 0 — плавное затухание от центра.
+        private static double EraserCoverage(double distance, double radius, double hardness)
+        {
+            double outer = radius + 0.5;
+            if (distance >= outer) return 0.0;
+
+            double inner = radius * Math.Clamp(hardness, 0.0, 0.999);
+            if (distance <= inner) return 1.0;
+
+            double t = Math.Clamp((distance - inner) / (outer - inner), 0.0, 1.0);
+            return 1.0 - t * t * (3.0 - 2.0 * t); // smoothstep
         }
 
         // Аэрограф: облако случайных точек внутри радиуса.
@@ -330,8 +380,9 @@ namespace CBSynthesizer_UI.Model
                 return;
             }
 
-            double spacing = Math.Max(0.02, _activeBrush.Spacing);
-            double step = Math.Max(1.0, _activeBrush.Size * spacing * 2.0);
+            double brushSize = erase ? _eraserSize : _activeBrush.Size;
+            double spacing = erase ? 0.15 : Math.Max(0.02, _activeBrush.Spacing);
+            double step = Math.Max(1.0, brushSize * spacing * 2.0);
             int steps = (int)Math.Ceiling(length / step);
 
             for (int i = 0; i <= steps; i++)
@@ -543,6 +594,7 @@ namespace CBSynthesizer_UI.Model
             waveformDraw.CaptureMouse();
 
             _strokeSnapshot = (byte[])_pixels.Clone();
+            Array.Clear(_eraserMask, 0, _eraserMask.Length);
             _strokeDirty = default;
             _frameDirty = default;
             _lastBitmapPoint = pt;
@@ -738,6 +790,37 @@ namespace CBSynthesizer_UI.Model
                 _activeBrush.Kind = kind;
         }
 
+        private void Tool_Checked(object sender, RoutedEventArgs e)
+        {
+            _tool = eraserToolButton?.IsChecked == true ? ToolKind.Eraser : ToolKind.Pencil;
+
+            if (waveformDraw != null)
+                waveformDraw.Cursor = _tool == ToolKind.Eraser ? Cursors.Cross : Cursors.Pen;
+
+            bool eraser = _tool == ToolKind.Eraser;
+            if (brushSettingsPanel != null)
+                brushSettingsPanel.Visibility = eraser ? Visibility.Collapsed : Visibility.Visible;
+            if (eraserSettingsPanel != null)
+                eraserSettingsPanel.Visibility = eraser ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (Keyboard.Modifiers != ModifierKeys.None) return;
+            if (Keyboard.FocusedElement is TextBox) return;
+
+            if (e.Key == Key.B)
+            {
+                pencilToolButton.IsChecked = true;
+                e.Handled = true;
+            }
+            else if (e.Key == Key.E)
+            {
+                eraserToolButton.IsChecked = true;
+                e.Handled = true;
+            }
+        }
+
         private void brushSizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             if (_updatingBrushUi) return;
@@ -760,6 +843,21 @@ namespace CBSynthesizer_UI.Model
         {
             if (_updatingBrushUi) return;
             _activeBrush.Spacing = e.NewValue;
+        }
+
+        private void eraserSizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            _eraserSize = e.NewValue;
+        }
+
+        private void eraserOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            _eraserOpacity = e.NewValue;
+        }
+
+        private void eraserHardnessSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            _eraserHardness = e.NewValue;
         }
 
         private void SaveBrush_Click(object sender, RoutedEventArgs e)

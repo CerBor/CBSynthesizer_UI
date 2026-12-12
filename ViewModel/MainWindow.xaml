@@ -6,7 +6,8 @@
         xmlns:local="clr-namespace:CBSynthesizer_UI.Model"
         mc:Ignorable="d"
         Title="CBSynthesizer" Height="760" Width="1180"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="Window_PreviewKeyDown">
 
     <Window.InputBindings>
         <KeyBinding Key="Z" Modifiers="Ctrl" Command="local:WindowCommands.Undo" />
@@ -34,44 +35,77 @@
         <StackPanel Grid.Row="1" Grid.Column="0" Margin="10" VerticalAlignment="Top">
             <TextBlock Text="Кисти" FontWeight="Bold" FontSize="16" Margin="0,0,0,8" />
 
-            <TextBlock Text="Пресет:" />
-            <ComboBox x:Name="brushComboBox"
-                      Margin="0,2,0,8"
-                      SelectionChanged="brushComboBox_SelectionChanged" />
+            <TextBlock Text="Инструмент:" />
+            <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
+                <RadioButton x:Name="pencilToolButton" Content="Кисть"
+                             GroupName="ToolMode" IsChecked="True"
+                             Margin="0,0,14,0" Checked="Tool_Checked" />
+                <RadioButton x:Name="eraserToolButton" Content="Ластик"
+                             GroupName="ToolMode" Checked="Tool_Checked" />
+            </StackPanel>
+            <TextBlock Text="B — кисть, E — ластик" FontSize="10" Foreground="Gray"
+                       Margin="0,-4,0,8" />
 
-            <TextBlock Text="Тип отпечатка:" />
-            <ComboBox x:Name="brushKindComboBox"
-                      Margin="0,2,0,8"
-                      SelectionChanged="brushKindComboBox_SelectionChanged" />
+            <StackPanel x:Name="brushSettingsPanel">
+                <TextBlock Text="Пресет:" />
+                <ComboBox x:Name="brushComboBox"
+                          Margin="0,2,0,8"
+                          SelectionChanged="brushComboBox_SelectionChanged" />
 
-            <TextBlock Text="Размер:" />
-            <Slider x:Name="brushSizeSlider" Minimum="1" Maximum="50" Value="2.5"
-                    ValueChanged="brushSizeSlider_ValueChanged" />
+                <TextBlock Text="Тип отпечатка:" />
+                <ComboBox x:Name="brushKindComboBox"
+                          Margin="0,2,0,8"
+                          SelectionChanged="brushKindComboBox_SelectionChanged" />
 
-            <TextBlock Text="Непрозрачность:" />
-            <Slider x:Name="brushOpacitySlider" Minimum="0.05" Maximum="1" Value="1"
-                    ValueChanged="brushOpacitySlider_ValueChanged" />
+                <TextBlock Text="Размер:" />
+                <Slider x:Name="brushSizeSlider" Minimum="1" Maximum="50" Value="2.5"
+                        ValueChanged="brushSizeSlider_ValueChanged" />
 
-            <TextBlock Text="Плотность (аэрограф):" />
-            <Slider x:Name="brushFlowSlider" Minimum="0.05" Maximum="1" Value="0.5"
-                    ValueChanged="brushFlowSlider_ValueChanged" />
+                <TextBlock Text="Непрозрачность:" />
+                <Slider x:Name="brushOpacitySlider" Minimum="0.05" Maximum="1" Value="1"
+                        ValueChanged="brushOpacitySlider_ValueChanged" />
 
-            <TextBlock Text="Шаг:" />
-            <Slider x:Name="brushSpacingSlider" Minimum="0.02" Maximum="1" Value="0.15"
-                    ValueChanged="brushSpacingSlider_ValueChanged" />
+                <TextBlock Text="Плотность (аэрограф):" />
+                <Slider x:Name="brushFlowSlider" Minimum="0.05" Maximum="1" Value="0.5"
+                        ValueChanged="brushFlowSlider_ValueChanged" />
 
-            <TextBlock Text="Название:" Margin="0,8,0,0" />
-            <TextBox x:Name="brushNameTextBox" Margin="0,2,0,0" />
+                <TextBlock Text="Шаг:" />
+                <Slider x:Name="brushSpacingSlider" Minimum="0.02" Maximum="1" Value="0.15"
+                        ValueChanged="brushSpacingSlider_ValueChanged" />
 
-            <Button x:Name="saveBrushButton" Content="Сохранить в базу"
-                    Margin="0,8,0,0" Click="SaveBrush_Click" />
-            <Button x:Name="deleteBrushButton" Content="Удалить кисть"
-                    Margin="0,4,0,0" Click="DeleteBrush_Click" />
+                <TextBlock Text="Название:" Margin="0,8,0,0" />
+                <TextBox x:Name="brushNameTextBox" Margin="0,2,0,0" />
 
-            <TextBlock x:Name="brushStatusText" FontSize="11" Foreground="DarkGreen"
-                       TextWrapping="Wrap" Margin="0,8,0,0" />
+                <Button x:Name="saveBrushButton" Content="Сохранить в базу"
+                        Margin="0,8,0,0" Click="SaveBrush_Click" />
+                <Button x:Name="deleteBrushButton" Content="Удалить кисть"
+                        Margin="0,4,0,0" Click="DeleteBrush_Click" />
+
+                <TextBlock x:Name="brushStatusText" FontSize="11" Foreground="DarkGreen"
+                           TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+
+            <StackPanel x:Name="eraserSettingsPanel" Visibility="Collapsed">
+                <TextBlock Text="Настройки ластика" FontWeight="Bold" Margin="0,0,0,6" />
+
+                <TextBlock Text="Размер:" />
+                <Slider x:Name="eraserSizeSlider" Minimum="1" Maximum="80" Value="10"
+                        ValueChanged="eraserSizeSlider_ValueChanged" />
+
+                <TextBlock Text="Жёсткость:" />
+                <Slider x:Name="eraserHardnessSlider" Minimum="0" Maximum="1" Value="1"
+                        ValueChanged="eraserHardnessSlider_ValueChanged" />
+
+                <TextBlock Text="Прозрачность:" />
+                <Slider x:Name="eraserOpacitySlider" Minimum="0.05" Maximum="1" Value="1"
+                        ValueChanged="eraserOpacitySlider_ValueChanged" />
+
+                <TextBlock Text="1 — стирает полностью, меньше — постепенно"
+                           FontSize="10" Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+
             <TextBlock x:Name="brushDbPathText" FontSize="10" Foreground="Gray"
-                       TextWrapping="Wrap" Margin="0,4,0,0" />
+                       TextWrapping="Wrap" Margin="0,8,0,0" />
         </StackPanel>
 
         <!-- ===== Холст ===== -->
