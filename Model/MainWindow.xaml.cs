@@ -650,6 +650,7 @@ namespace CBSynthesizer_UI.Model
             PasteRegion(e.Rect, e.Before);
             _redoStack.Push(e);
             UpdateStatus();
+            ShowSpectrogram();
         }
 
         private void Redo()
@@ -659,6 +660,7 @@ namespace CBSynthesizer_UI.Model
             PasteRegion(e.Rect, e.After);
             _undoStack.Push(e);
             UpdateStatus();
+            ShowSpectrogram();
         }
 
         private void Undo_Executed(object sender, ExecutedRoutedEventArgs e) => Undo();
