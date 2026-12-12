@@ -120,19 +120,21 @@
                    MouseMove="waveformDraw_MouseMove" />
         </StackPanel>
 
-        <!-- ===== Аудио ===== -->
+        <!-- ===== Спектрограмма ===== -->
         <StackPanel Grid.Row="1" Grid.Column="2" Margin="10" VerticalAlignment="Top">
-            <TextBlock Text="Аудио" FontWeight="Bold" FontSize="16" Margin="0,0,0,8" />
+            <TextBlock Text="Спектрограмма" FontWeight="Bold" FontSize="16" Margin="0,0,0,8" />
 
-            <Button x:Name="renderAudioButton" Content="Рендер изображения в WAV"
-                    Click="RenderAudio_Click" />
+            <Button x:Name="saveSpectrogramButton" Content="Сохранить спектрограмму"
+                    Click="SaveSpectrogram_Click" />
             <Button x:Name="playAudioButton" Content="Прослушать"
                     Margin="0,4,0,0" Click="PlayAudio_Click" />
+            <Button x:Name="loadSpectrogramButton" Content="Загрузить спектрограмму"
+                    Margin="0,4,0,0" Click="LoadSpectrogram_Click" />
 
             <TextBlock x:Name="audioStatusText" TextWrapping="Wrap"
                        Margin="0,8,0,0" />
 
-            <TextBlock Text="Спектрограмма рендера:" Margin="0,16,0,0" />
+            <TextBlock Text="Превью:" Margin="0,16,0,0" />
             <Image x:Name="waveform" MinWidth="256" MinHeight="128"
                    Width="256" Height="128" Margin="0,4,0,0"
                    RenderOptions.BitmapScalingMode="Linear" />

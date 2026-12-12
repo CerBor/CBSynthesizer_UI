@@ -1,6 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Win32;
-using NAudio;
 using NAudio.Wave;
 using System.Diagnostics;
 using System.Drawing;
@@ -39,6 +38,7 @@ namespace CBSynthesizer_UI.Model
             waveformDraw.Cursor = Cursors.Pen;
             InitializeBitmap(waveformWidth, waveformHeight);
             InitializeBrushDatabase();
+            ShowSpectrogram();
 
             //writeableBitmap = new WriteableBitmap(waveformWidth, waveformHeight, 96, 96, PixelFormats.Bgra32, null);
             // заливаем белым
@@ -172,10 +172,14 @@ namespace CBSynthesizer_UI.Model
         private double _eraserHardness = 1.0;
         private double _zoom = 1.0;
 
-        // ===== Аудио =====
+        // ===== Спектрограмма =====
+        private const int PreviewWidth = 256;
+        private const int PreviewHeight = 128;
+
+        // ===== JIT-воспроизведение =====
         private WaveOutEvent? _waveOut;
-        private AudioFileReader? _audioReader;
-        private string? _lastRenderedPath;
+        private RawSourceWaveStream? _playbackStream;
+        private MemoryStream? _pcmStream;
 
         // ===== Состояние рисования =====
         private bool _isDrawing;
@@ -625,6 +629,8 @@ namespace CBSynthesizer_UI.Model
 
             _strokeSnapshot = null;
             _strokeDirty = default;
+
+            ShowSpectrogram();
         }
 
         // ============================================================
@@ -916,16 +922,50 @@ namespace CBSynthesizer_UI.Model
         }
 
         // ============================================================
-        //  Рендер изображения в аудио и прослушивание
+        //  Сохранение и загрузка спектрограммы (бинарный формат)
         // ============================================================
-        private void RenderAudio_Click(object sender, RoutedEventArgs e)
+        private void SaveSpectrogram_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new SaveFileDialog
             {
-                Title = "Сохранить спектрограмму в аудио",
-                Filter = "WAV (*.wav)|*.wav",
-                FileName = "spectrogram.wav",
-                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)
+                Title = "Сохранить спектрограмму",
+                Filter = SpectrogramFile.Filter,
+                DefaultExt = SpectrogramFile.Extension,
+                AddExtension = true,
+                FileName = "spectrogram" + SpectrogramFile.Extension,
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            };
+
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                Mouse.OverrideCursor = Cursors.Wait;
+
+                SpectrogramFile.Save(_pixels, waveformWidth, waveformHeight, dialog.FileName);
+
+                audioStatusText.Text =
+                    "Сохранено: " + Path.GetFileName(dialog.FileName);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось сохранить спектрограмму:\n" + ex.Message,
+                    "Спектрограмма", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+            }
+        }
+
+        private void LoadSpectrogram_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Загрузить спектрограмму",
+                Filter = SpectrogramFile.Filter,
+                CheckFileExists = true,
+                CheckPathExists = true
             };
 
             if (dialog.ShowDialog() != true) return;
@@ -935,20 +975,31 @@ namespace CBSynthesizer_UI.Model
                 StopPlayback();
                 Mouse.OverrideCursor = Cursors.Wait;
 
-                double seconds = SpectrogramAudioRenderer.RenderWav(
-                    _pixels, waveformWidth, waveformHeight, dialog.FileName);
+                byte[] canvas = SpectrogramFile.Load(
+                    dialog.FileName, waveformWidth, waveformHeight);
 
-                _lastRenderedPath = dialog.FileName;
+                Buffer.BlockCopy(canvas, 0, _pixels, 0, _pixels.Length);
+
+                _undoStack.Clear();
+                _redoStack.Clear();
+                _strokeSnapshot = null;
+                _frameDirty = default;
+                _strokeDirty = default;
+
+                ColorizeRegion(0, 0, waveformWidth, waveformHeight);
+                _bitmap.WritePixels(
+                    new Int32Rect(0, 0, waveformWidth, waveformHeight),
+                    _display, waveformWidth * 4, 0);
+
+                ShowSpectrogram();
+
                 audioStatusText.Text =
-                    $"Готово: {Path.GetFileName(dialog.FileName)}\n" +
-                    $"{seconds:F2} с · 44100 Гц · моно 16 бит";
-
-                ShowSpectrogram(dialog.FileName);
+                    "Загружено: " + Path.GetFileName(dialog.FileName);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Не удалось отрендерить аудио:\n" + ex.Message,
-                    "Аудио", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("Не удалось загрузить спектрограмму:\n" + ex.Message,
+                    "Спектрограмма", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -956,58 +1007,106 @@ namespace CBSynthesizer_UI.Model
             }
         }
 
-        private void ShowSpectrogram(string wavPath)
+        // Превью спектрограммы строится прямо из чернил холста.
+        private void ShowSpectrogram()
         {
-            const int width = 256;
-            const int height = 128;
+            byte[] pixels = SpectrogramFile.RenderPreview(
+                _pixels, waveformWidth, waveformHeight, PreviewWidth, PreviewHeight);
 
-            byte[] pixels = SpectrogramAudioRenderer.ComputeSpectrogram(wavPath, width, height);
             var bitmap = BitmapSource.Create(
-                width, height, 96, 96,
-                PixelFormats.Bgra32, null, pixels, width * 4);
+                PreviewWidth, PreviewHeight, 96, 96,
+                PixelFormats.Bgra32, null, pixels, PreviewWidth * 4);
             bitmap.Freeze();
 
             waveform.Source = bitmap;
         }
 
+        // ============================================================
+        //  JIT-воспроизведение (синтез в память, без файлов)
+        // ============================================================
         private void PlayAudio_Click(object sender, RoutedEventArgs e)
         {
-            StopPlayback();
-
-            if (string.IsNullOrEmpty(_lastRenderedPath) || !File.Exists(_lastRenderedPath))
+            if (_waveOut != null)
             {
-                MessageBox.Show("Сначала отрендерите изображение в WAV.", "Аудио",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                StopPlayback();
+                audioStatusText.Text = "Проигрывание остановлено.";
                 return;
             }
 
             try
             {
-                _audioReader = new AudioFileReader(_lastRenderedPath);
+                Mouse.OverrideCursor = Cursors.Wait;
+
+                var watch = Stopwatch.StartNew();
+                short[] pcm = SpectrogramSynth.Synthesize(_pixels, waveformWidth, waveformHeight);
+                watch.Stop();
+
+                var bytes = new byte[pcm.Length * 2];
+                Buffer.BlockCopy(pcm, 0, bytes, 0, bytes.Length);
+
+                _pcmStream = new MemoryStream(bytes, writable: false);
+                _playbackStream = new RawSourceWaveStream(
+                    _pcmStream, new WaveFormat(SpectrogramSynth.SampleRate, 16, 1));
+
                 _waveOut = new WaveOutEvent();
-                _waveOut.Init(_audioReader);
+                _waveOut.PlaybackStopped += PlaybackStopped;
+                _waveOut.Init(_playbackStream);
                 _waveOut.Play();
-                audioStatusText.Text = "Проигрывание: " + Path.GetFileName(_lastRenderedPath);
+
+                playAudioButton.Content = "Остановить";
+                audioStatusText.Text =
+                    $"Проигрывание · {pcm.Length / (double)SpectrogramSynth.SampleRate:F2} с · " +
+                    $"44100 Гц · моно 16 бит\nСинтез: {watch.ElapsedMilliseconds} мс";
             }
             catch (Exception ex)
             {
                 StopPlayback();
-                MessageBox.Show("Не удалось воспроизвести файл:\n" + ex.Message,
-                    "Аудио", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("Не удалось воспроизвести спектрограмму:\n" + ex.Message,
+                    "Спектрограмма", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+            }
+        }
+
+        private void PlaybackStopped(object? sender, StoppedEventArgs e)
+        {
+            // Событие приходит из аудиопотока — возвращаемся в UI-поток.
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                StopPlayback();
+
+                if (e.Exception != null)
+                {
+                    MessageBox.Show("Ошибка воспроизведения:\n" + e.Exception.Message,
+                        "Спектрограмма", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                else
+                {
+                    audioStatusText.Text = "Проигрывание завершено.";
+                }
+            }));
         }
 
         private void StopPlayback()
         {
-            if (_waveOut != null)
+            var waveOut = _waveOut;
+            _waveOut = null;
+            if (waveOut != null)
             {
-                _waveOut.Stop();
-                _waveOut.Dispose();
-                _waveOut = null;
+                waveOut.PlaybackStopped -= PlaybackStopped;
+                try { waveOut.Stop(); } catch { /* устройство уже закрыто */ }
+                waveOut.Dispose();
             }
 
-            _audioReader?.Dispose();
-            _audioReader = null;
+            _playbackStream?.Dispose();
+            _playbackStream = null;
+            _pcmStream?.Dispose();
+            _pcmStream = null;
+
+            if (playAudioButton != null)
+                playAudioButton.Content = "Прослушать";
         }
 
         protected override void OnClosed(EventArgs e)
