@@ -1,4 +1,5 @@
-﻿using Microsoft.Win32;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Win32;
 using NAudio;
 using NAudio.Wave;
 using NAudio.WaveFormRenderer;
@@ -16,6 +17,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
 using Color = System.Windows.Media.Color;
+using Path = System.IO.Path;
 using Point = System.Windows.Point;
 
 namespace CBSynthesizer_UI.Model
@@ -43,6 +45,7 @@ namespace CBSynthesizer_UI.Model
             peakProvider = new MaxPeakProvider();
             standardSettings = new StandardWaveFormRendererSettings() { Name = "Standard", Width=256, BottomHeight=64, BackgroundColor = System.Drawing.Color.Transparent };
             InitializeBitmap(waveformWidth, waveformHeight);
+            InitializeBrushDatabase();
 
             //writeableBitmap = new WriteableBitmap(waveformWidth, waveformHeight, 96, 96, PixelFormats.Bgra32, null);
             // заливаем белым
@@ -165,8 +168,23 @@ namespace CBSynthesizer_UI.Model
         private enum ToolKind { Pencil, Eraser, Fill }
         private ToolKind _tool = ToolKind.Pencil;
         private Color _brushColor = Colors.Black;
-        private double _brushRadius = 2;   // в пикселях
+        private BrushPreset _activeBrush = new()
+        {
+            Name = "Карандаш",
+            Kind = BrushKind.Round,
+            Size = 2.5,
+            Opacity = 1.0,
+            Spacing = 0.15,
+            Flow = 0.5
+        };
+        private readonly Random _rng = new();
+        private bool _updatingBrushUi;
         private double _zoom = 1.0;
+
+        // ===== Аудио =====
+        private WaveOutEvent? _waveOut;
+        private AudioFileReader? _audioReader;
+        private string? _lastRenderedPath;
 
         // ===== Состояние рисования =====
         private bool _isDrawing;
@@ -211,28 +229,62 @@ namespace CBSynthesizer_UI.Model
             _pixels[i + 3] = 255; // фон непрозрачный
         }
 
-        // Круглая кисть с антиалиасингом (falloff в последнем 1px)
-        private void StampCircle(int cx, int cy, double radius, Color color)
+        // Ставит один отпечаток активной кисти (или ластика) в точке (cx, cy).
+        private void StampBrush(int cx, int cy, bool erase)
         {
+            BrushPreset brush = _activeBrush;
+            double radius = Math.Max(0.5, brush.Size);
+            Color color = erase ? Colors.White : _brushColor;
+            byte opacity = (byte)Math.Clamp((int)Math.Round(brush.Opacity * 255.0), 1, 255);
+
+            if (!erase && brush.Kind == BrushKind.Spray)
+            {
+                StampSpray(cx, cy, radius, opacity, color);
+                return;
+            }
+
+            bool square = !erase && brush.Kind == BrushKind.Square;
+            bool soft = !erase && brush.Kind == BrushKind.Soft;
+
             int r = (int)Math.Ceiling(radius) + 1;
             int x0 = Math.Max(0, cx - r), x1 = Math.Min(waveformWidth - 1, cx + r);
             int y0 = Math.Max(0, cy - r), y1 = Math.Min(waveformHeight - 1, cy + r);
             if (x1 < x0 || y1 < y0) return;
 
-            double outer = (radius + 0.5) * (radius + 0.5);
+            double outer = radius + 0.5;
 
             for (int y = y0; y <= y1; y++)
                 for (int x = x0; x <= x1; x++)
                 {
                     double dx = x - cx, dy = y - cy;
-                    double d2 = dx * dx + dy * dy;
-                    if (d2 > outer) continue;
+                    double coverage;
 
-                    double dist = Math.Sqrt(d2);
-                    double coverage = Math.Clamp(radius + 0.5 - dist, 0.0, 1.0);
+                    if (square)
+                    {
+                        double edge = Math.Max(Math.Abs(dx), Math.Abs(dy));
+                        coverage = Math.Clamp(outer - edge, 0.0, 1.0);
+                    }
+                    else
+                    {
+                        double dist = Math.Sqrt(dx * dx + dy * dy);
+                        if (dist > outer) continue;
+
+                        if (soft)
+                        {
+                            // Плавное затухание от центра к краю.
+                            double t = Math.Clamp(dist / radius, 0.0, 1.0);
+                            coverage = Math.Pow(1.0 - t, 1.7);
+                        }
+                        else
+                        {
+                            // Жёсткий край с антиалиасингом в 1 пиксель.
+                            coverage = Math.Clamp(outer - dist, 0.0, 1.0);
+                        }
+                    }
+
                     if (coverage <= 0) continue;
 
-                    byte a = (byte)(coverage * 255);
+                    byte a = (byte)(coverage * opacity);
                     BlendPixel(x, y, color.B, color.G, color.R, a);
                 }
 
@@ -240,20 +292,54 @@ namespace CBSynthesizer_UI.Model
             MarkDirty(ref _strokeDirty, x0, y0, x1, y1);
         }
 
-        // Линия Брезенхема: ставим круглые штампы в каждой точке
-        private void StrokeLine(int x0, int y0, int x1, int y1, Color color)
+        // Аэрограф: облако случайных точек внутри радиуса.
+        private void StampSpray(int cx, int cy, double radius, byte opacity, Color color)
         {
-            int dx = Math.Abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
-            int dy = -Math.Abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
-            int err = dx + dy;
+            int r = (int)Math.Ceiling(radius) + 1;
+            int x0 = Math.Max(0, cx - r), x1 = Math.Min(waveformWidth - 1, cx + r);
+            int y0 = Math.Max(0, cy - r), y1 = Math.Min(waveformHeight - 1, cy + r);
+            if (x1 < x0 || y1 < y0) return;
 
-            while (true)
+            int dots = Math.Max(1, (int)(_activeBrush.Flow * radius * radius * 1.2));
+
+            for (int i = 0; i < dots; i++)
             {
-                StampCircle(x0, y0, _brushRadius, color);
-                if (x0 == x1 && y0 == y1) break;
-                int e2 = 2 * err;
-                if (e2 >= dy) { err += dy; x0 += sx; }
-                if (e2 <= dx) { err += dx; y0 += sy; }
+                double angle = _rng.NextDouble() * Math.PI * 2.0;
+                double distance = Math.Sqrt(_rng.NextDouble()) * radius;
+                int x = (int)Math.Round(cx + Math.Cos(angle) * distance);
+                int y = (int)Math.Round(cy + Math.Sin(angle) * distance);
+
+                double strength = 0.35 + 0.65 * _rng.NextDouble();
+                byte a = (byte)Math.Clamp((int)(opacity * strength), 1, 255);
+                BlendPixel(x, y, color.B, color.G, color.R, a);
+            }
+
+            MarkDirty(ref _frameDirty, x0, y0, x1, y1);
+            MarkDirty(ref _strokeDirty, x0, y0, x1, y1);
+        }
+
+        // Линия с учётом шага кисти.
+        private void StrokeLine(int x0, int y0, int x1, int y1, bool erase)
+        {
+            double dx = x1 - x0, dy = y1 - y0;
+            double length = Math.Sqrt(dx * dx + dy * dy);
+
+            if (length < 0.001)
+            {
+                StampBrush(x0, y0, erase);
+                return;
+            }
+
+            double spacing = Math.Max(0.02, _activeBrush.Spacing);
+            double step = Math.Max(1.0, _activeBrush.Size * spacing * 2.0);
+            int steps = (int)Math.Ceiling(length / step);
+
+            for (int i = 0; i <= steps; i++)
+            {
+                double t = (double)i / steps;
+                int x = (int)Math.Round(x0 + dx * t);
+                int y = (int)Math.Round(y0 + dy * t);
+                StampBrush(x, y, erase);
             }
         }
 
@@ -461,8 +547,8 @@ namespace CBSynthesizer_UI.Model
             _frameDirty = default;
             _lastBitmapPoint = pt;
 
-            var color = _tool == ToolKind.Eraser ? Colors.White : _brushColor;
-            StampCircle((int)pt.X, (int)pt.Y, _brushRadius, color);
+            bool erase = _tool == ToolKind.Eraser;
+            StampBrush((int)pt.X, (int)pt.Y, erase);
             FlushFrame();
         }
         private void waveformDraw_MouseMove(object sender, MouseEventArgs e)
@@ -470,13 +556,13 @@ namespace CBSynthesizer_UI.Model
             if (!_isDrawing) return;
             var pt = GetBitmapPoint(e);
 
-            var color = _tool == ToolKind.Eraser ? Colors.White : _brushColor;
+            bool erase = _tool == ToolKind.Eraser;
             StrokeLine(
                 (int)Math.Round(_lastBitmapPoint.X),
                 (int)Math.Round(_lastBitmapPoint.Y),
                 (int)Math.Round(pt.X),
                 (int)Math.Round(pt.Y),
-                color);
+                erase);
 
             _lastBitmapPoint = pt;
             FlushFrame();
@@ -558,6 +644,277 @@ namespace CBSynthesizer_UI.Model
             ColorizeRegion(r.X, r.Y, r.X + r.Width, r.Y + r.Height);
             _bitmap.WritePixels(r, _display, waveformWidth * 4,
                                 (r.Y * waveformWidth + r.X) * 4);
+        }
+
+        // ============================================================
+        //  Кисти и база данных (EF Core / SQLite)
+        // ============================================================
+        private void InitializeBrushDatabase()
+        {
+            brushKindComboBox.ItemsSource = new[]
+            {
+                new KeyValuePair<BrushKind, string>(BrushKind.Round, "Круглая (карандаш)"),
+                new KeyValuePair<BrushKind, string>(BrushKind.Soft, "Мягкая"),
+                new KeyValuePair<BrushKind, string>(BrushKind.Square, "Квадратная"),
+                new KeyValuePair<BrushKind, string>(BrushKind.Spray, "Аэрограф (точки)"),
+                new KeyValuePair<BrushKind, string>(BrushKind.Marker, "Маркер")
+            };
+            brushKindComboBox.DisplayMemberPath = "Value";
+            brushKindComboBox.SelectedValuePath = "Key";
+
+            try
+            {
+                BrushDatabase.Initialize();
+                ReloadBrushes();
+                brushDbPathText.Text = "БД кистей: " + BrushDatabase.DatabasePath;
+            }
+            catch (Exception ex)
+            {
+                ApplyBrushToControls(_activeBrush);
+                brushDbPathText.Text = "БД недоступна: " + ex.Message;
+                MessageBox.Show(
+                    "Не удалось открыть базу кистей. Используются встроенные настройки.\n\n" + ex.Message,
+                    "База кистей",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
+        private void ReloadBrushes(int? selectId = null)
+        {
+            List<BrushPreset> items;
+            using (var db = BrushDatabase.CreateContext())
+            {
+                items = db.Brushes.AsNoTracking()
+                    .OrderByDescending(b => b.IsBuiltIn)
+                    .ThenBy(b => b.Id)
+                    .ToList();
+            }
+
+            _updatingBrushUi = true;
+            brushComboBox.ItemsSource = items;
+            brushComboBox.DisplayMemberPath = nameof(BrushPreset.Name);
+
+            BrushPreset? selected = null;
+            if (selectId.HasValue)
+                selected = items.FirstOrDefault(b => b.Id == selectId.Value);
+            selected ??= items.FirstOrDefault();
+
+            brushComboBox.SelectedItem = selected;
+            _updatingBrushUi = false;
+
+            if (selected != null)
+                ApplyBrushToControls(selected);
+        }
+
+        private void ApplyBrushToControls(BrushPreset preset)
+        {
+            _activeBrush = preset;
+
+            _updatingBrushUi = true;
+            brushNameTextBox.Text = preset.Name;
+            brushSizeSlider.Value = Math.Clamp(preset.Size, brushSizeSlider.Minimum, brushSizeSlider.Maximum);
+            brushOpacitySlider.Value = Math.Clamp(preset.Opacity, brushOpacitySlider.Minimum, brushOpacitySlider.Maximum);
+            brushFlowSlider.Value = Math.Clamp(preset.Flow, brushFlowSlider.Minimum, brushFlowSlider.Maximum);
+            brushSpacingSlider.Value = Math.Clamp(preset.Spacing, brushSpacingSlider.Minimum, brushSpacingSlider.Maximum);
+            brushKindComboBox.SelectedValue = preset.Kind;
+            _updatingBrushUi = false;
+        }
+
+        private void brushComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingBrushUi) return;
+            if (brushComboBox.SelectedItem is BrushPreset preset)
+            {
+                ApplyBrushToControls(preset);
+                brushStatusText.Text = string.Empty;
+            }
+        }
+
+        private void brushKindComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingBrushUi) return;
+            if (brushKindComboBox.SelectedValue is BrushKind kind)
+                _activeBrush.Kind = kind;
+        }
+
+        private void brushSizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_updatingBrushUi) return;
+            _activeBrush.Size = e.NewValue;
+        }
+
+        private void brushOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_updatingBrushUi) return;
+            _activeBrush.Opacity = e.NewValue;
+        }
+
+        private void brushFlowSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_updatingBrushUi) return;
+            _activeBrush.Flow = e.NewValue;
+        }
+
+        private void brushSpacingSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_updatingBrushUi) return;
+            _activeBrush.Spacing = e.NewValue;
+        }
+
+        private void SaveBrush_Click(object sender, RoutedEventArgs e)
+        {
+            string name = brushNameTextBox.Text.Trim();
+            if (string.IsNullOrEmpty(name))
+            {
+                MessageBox.Show("Введите название кисти.", "Кисти", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                using var db = BrushDatabase.CreateContext();
+                var preset = db.Brushes.FirstOrDefault(b => b.Name == name);
+                if (preset == null)
+                {
+                    preset = new BrushPreset { Name = name, IsBuiltIn = false };
+                    db.Brushes.Add(preset);
+                }
+
+                preset.Kind = _activeBrush.Kind;
+                preset.Size = _activeBrush.Size;
+                preset.Opacity = _activeBrush.Opacity;
+                preset.Spacing = _activeBrush.Spacing;
+                preset.Flow = _activeBrush.Flow;
+
+                db.SaveChanges();
+
+                ReloadBrushes(preset.Id);
+                brushStatusText.Text = $"Кисть «{name}» сохранена.";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось сохранить кисть:\n" + ex.Message,
+                    "Кисти", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void DeleteBrush_Click(object sender, RoutedEventArgs e)
+        {
+            if (_activeBrush.IsBuiltIn)
+            {
+                MessageBox.Show("Встроенную кисть удалить нельзя.", "Кисти",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var answer = MessageBox.Show($"Удалить кисть «{_activeBrush.Name}»?", "Кисти",
+                MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
+
+            try
+            {
+                using var db = BrushDatabase.CreateContext();
+                var preset = db.Brushes.Find(_activeBrush.Id);
+                if (preset != null)
+                {
+                    db.Brushes.Remove(preset);
+                    db.SaveChanges();
+                }
+
+                ReloadBrushes();
+                brushStatusText.Text = "Кисть удалена.";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось удалить кисть:\n" + ex.Message,
+                    "Кисти", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        // ============================================================
+        //  Рендер изображения в аудио и прослушивание
+        // ============================================================
+        private void RenderAudio_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "Сохранить спектрограмму в аудио",
+                Filter = "WAV (*.wav)|*.wav",
+                FileName = "spectrogram.wav",
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)
+            };
+
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                StopPlayback();
+                Mouse.OverrideCursor = Cursors.Wait;
+
+                double seconds = SpectrogramAudioRenderer.RenderWav(
+                    _pixels, waveformWidth, waveformHeight, dialog.FileName);
+
+                _lastRenderedPath = dialog.FileName;
+                audioStatusText.Text =
+                    $"Готово: {Path.GetFileName(dialog.FileName)}\n" +
+                    $"{seconds:F2} с · 44100 Гц · моно 16 бит";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось отрендерить аудио:\n" + ex.Message,
+                    "Аудио", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+            }
+        }
+
+        private void PlayAudio_Click(object sender, RoutedEventArgs e)
+        {
+            StopPlayback();
+
+            if (string.IsNullOrEmpty(_lastRenderedPath) || !File.Exists(_lastRenderedPath))
+            {
+                MessageBox.Show("Сначала отрендерите изображение в WAV.", "Аудио",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                _audioReader = new AudioFileReader(_lastRenderedPath);
+                _waveOut = new WaveOutEvent();
+                _waveOut.Init(_audioReader);
+                _waveOut.Play();
+                audioStatusText.Text = "Проигрывание: " + Path.GetFileName(_lastRenderedPath);
+            }
+            catch (Exception ex)
+            {
+                StopPlayback();
+                MessageBox.Show("Не удалось воспроизвести файл:\n" + ex.Message,
+                    "Аудио", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void StopPlayback()
+        {
+            if (_waveOut != null)
+            {
+                _waveOut.Stop();
+                _waveOut.Dispose();
+                _waveOut = null;
+            }
+
+            _audioReader?.Dispose();
+            _audioReader = null;
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            StopPlayback();
+            base.OnClosed(e);
         }
 
         private void LoadAudio_Executed(object sender, ExecutedRoutedEventArgs e)

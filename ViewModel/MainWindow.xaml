@@ -5,7 +5,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:CBSynthesizer_UI.Model"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
+        Title="CBSynthesizer" Height="760" Width="1180"
+        WindowStartupLocation="CenterScreen">
 
     <Window.InputBindings>
         <KeyBinding Key="Z" Modifiers="Ctrl" Command="local:WindowCommands.Undo" />
@@ -19,9 +20,9 @@
             <RowDefinition />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition />
-            <ColumnDefinition />
-            <ColumnDefinition />
+            <ColumnDefinition Width="230" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="280" />
         </Grid.ColumnDefinitions>
 
         <StackPanel Grid.Row="0" Grid.ColumnSpan="3" HorizontalAlignment="Center" Orientation="Horizontal">
@@ -29,18 +30,79 @@
             <Label>Синтезатор</Label>
         </StackPanel>
 
-        <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Top">
-            <Image x:Name="waveform" MinWidth="256" MinHeight="64" Width="256" Height="64" />
-            <Button x:Name="loadAudioButton" Command="local:WindowCommands.LoadAudio">Загрузить аудио</Button>
+        <!-- ===== Кисти ===== -->
+        <StackPanel Grid.Row="1" Grid.Column="0" Margin="10" VerticalAlignment="Top">
+            <TextBlock Text="Кисти" FontWeight="Bold" FontSize="16" Margin="0,0,0,8" />
+
+            <TextBlock Text="Пресет:" />
+            <ComboBox x:Name="brushComboBox"
+                      Margin="0,2,0,8"
+                      SelectionChanged="brushComboBox_SelectionChanged" />
+
+            <TextBlock Text="Тип отпечатка:" />
+            <ComboBox x:Name="brushKindComboBox"
+                      Margin="0,2,0,8"
+                      SelectionChanged="brushKindComboBox_SelectionChanged" />
+
+            <TextBlock Text="Размер:" />
+            <Slider x:Name="brushSizeSlider" Minimum="1" Maximum="50" Value="2.5"
+                    ValueChanged="brushSizeSlider_ValueChanged" />
+
+            <TextBlock Text="Непрозрачность:" />
+            <Slider x:Name="brushOpacitySlider" Minimum="0.05" Maximum="1" Value="1"
+                    ValueChanged="brushOpacitySlider_ValueChanged" />
+
+            <TextBlock Text="Плотность (аэрограф):" />
+            <Slider x:Name="brushFlowSlider" Minimum="0.05" Maximum="1" Value="0.5"
+                    ValueChanged="brushFlowSlider_ValueChanged" />
+
+            <TextBlock Text="Шаг:" />
+            <Slider x:Name="brushSpacingSlider" Minimum="0.02" Maximum="1" Value="0.15"
+                    ValueChanged="brushSpacingSlider_ValueChanged" />
+
+            <TextBlock Text="Название:" Margin="0,8,0,0" />
+            <TextBox x:Name="brushNameTextBox" Margin="0,2,0,0" />
+
+            <Button x:Name="saveBrushButton" Content="Сохранить в базу"
+                    Margin="0,8,0,0" Click="SaveBrush_Click" />
+            <Button x:Name="deleteBrushButton" Content="Удалить кисть"
+                    Margin="0,4,0,0" Click="DeleteBrush_Click" />
+
+            <TextBlock x:Name="brushStatusText" FontSize="11" Foreground="DarkGreen"
+                       TextWrapping="Wrap" Margin="0,8,0,0" />
+            <TextBlock x:Name="brushDbPathText" FontSize="10" Foreground="Gray"
+                       TextWrapping="Wrap" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <!-- ===== Холст ===== -->
+        <StackPanel Grid.Row="1" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Top">
             <Image x:Name="waveformDraw"
-                   MinWidth="{Binding WaveformWidth}" 
+                   Width="512" Height="512"
+                   MinWidth="{Binding WaveformWidth}"
                    MinHeight="{Binding WaveformHeight}"
-                   Width="{Binding WaveformWidth}"
-                   Height="{Binding WaveformHeight}"
                    RenderOptions.BitmapScalingMode="Linear"
                    MouseLeftButtonDown="waveformDraw_MouseDown"
                    MouseLeftButtonUp="waveformDraw_MouseUp"
-                   MouseMove="waveformDraw_MouseMove"/>
+                   MouseMove="waveformDraw_MouseMove" />
+        </StackPanel>
+
+        <!-- ===== Аудио ===== -->
+        <StackPanel Grid.Row="1" Grid.Column="2" Margin="10" VerticalAlignment="Top">
+            <TextBlock Text="Аудио" FontWeight="Bold" FontSize="16" Margin="0,0,0,8" />
+
+            <Button x:Name="renderAudioButton" Content="Рендер изображения в WAV"
+                    Click="RenderAudio_Click" />
+            <Button x:Name="playAudioButton" Content="Прослушать"
+                    Margin="0,4,0,0" Click="PlayAudio_Click" />
+
+            <TextBlock x:Name="audioStatusText" TextWrapping="Wrap"
+                       Margin="0,8,0,0" />
+
+            <TextBlock Text="Загруженное аудио:" Margin="0,16,0,0" />
+            <Image x:Name="waveform" MinWidth="256" MinHeight="64"
+                   Width="256" Height="64" Margin="0,4,0,0" />
+            <Button x:Name="loadAudioButton" Command="local:WindowCommands.LoadAudio"
+                    Content="Загрузить аудио" Margin="0,4,0,0" />
         </StackPanel>
     </Grid>
 </Window>

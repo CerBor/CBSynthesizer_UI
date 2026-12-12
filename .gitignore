@@ -3,6 +3,11 @@
 ##
 ## Get latest from https://github.com/github/gitignore/blob/master/VisualStudio.gitignore
 
+opencode.json
+AGENTS.md
+STATE.md
+specs
+
 # User-specific files
 *.rsuser
 *.suo
