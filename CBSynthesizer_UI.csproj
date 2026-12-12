@@ -15,7 +15,8 @@
 
   <ItemGroup>
     <Reference Include="NAudio.WaveFormRenderer">
-      <HintPath>..\GitRepos_\WaveFormRenderer\WaveFormRenderer\bin\Debug\netcoreapp3.1\NAudio.WaveFormRenderer.dll</HintPath>
+      <HintPath>lib\NAudio.WaveFormRenderer\NAudio.WaveFormRenderer.dll</HintPath>
+      <Private>true</Private>
     </Reference>
   </ItemGroup>
 
