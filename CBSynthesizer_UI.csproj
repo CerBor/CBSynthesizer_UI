@@ -16,11 +16,11 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
   </ItemGroup>
 
+  <!-- Тестовый проект лежит внутри каталога UI: исключаем его из сборки,
+       иначе SDK-style подхватит его исходники. -->
   <ItemGroup>
-    <Reference Include="NAudio.WaveFormRenderer">
-      <HintPath>lib\NAudio.WaveFormRenderer\NAudio.WaveFormRenderer.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
+    <Compile Remove="tests\**" />
+    <None Remove="tests\**" />
   </ItemGroup>
 
 </Project>

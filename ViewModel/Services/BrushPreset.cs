@@ -1,4 +1,4 @@
-namespace CBSynthesizer_UI.Model
+namespace CBSynthesizer_UI.ViewModel.Services
 {
     /// <summary>
     /// Тип отпечатка кисти.
@@ -8,8 +8,7 @@ namespace CBSynthesizer_UI.Model
         Round,
         Soft,
         Square,
-        Spray,
-        Marker
+        Spray
     }
 
     /// <summary>

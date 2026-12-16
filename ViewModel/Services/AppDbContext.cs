@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using System.IO;
 
-namespace CBSynthesizer_UI.Model
+namespace CBSynthesizer_UI.ViewModel.Services
 {
     /// <summary>
     /// Контекст базы данных приложения. Сейчас в базе живут пресеты кистей.
@@ -50,6 +50,17 @@ namespace CBSynthesizer_UI.Model
         {
             using var db = CreateContext();
             db.Database.EnsureCreated();
+
+            // В enum раньше был тип кисти Marker без собственной реализации
+            // отпечатка (рисовал как круглая). Тип удалён; записи со старым
+            // значением переводим в Round, иначе EF не сможет их прочитать.
+            // UPDATE гоняем только когда такие записи действительно есть:
+            // лишняя запись на старте мешает БД, открытой только на чтение.
+            int legacyMarkers = db.Database
+                .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM Brushes WHERE Kind = 'Marker'")
+                .Single();
+            if (legacyMarkers > 0)
+                db.Database.ExecuteSqlRaw("UPDATE Brushes SET Kind = 'Round' WHERE Kind = 'Marker'");
 
             if (db.Brushes.Any())
                 return;
@@ -109,16 +120,6 @@ namespace CBSynthesizer_UI.Model
                     Size = 6.0,
                     Opacity = 0.90,
                     Spacing = 0.15,
-                    Flow = 0.5,
-                    IsBuiltIn = true
-                },
-                new BrushPreset
-                {
-                    Name = "Маркер",
-                    Kind = BrushKind.Marker,
-                    Size = 5.0,
-                    Opacity = 0.60,
-                    Spacing = 0.12,
                     Flow = 0.5,
                     IsBuiltIn = true
                 }

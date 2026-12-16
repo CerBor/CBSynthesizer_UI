@@ -1,0 +1,267 @@
+﻿<Window x:Class="CBSynthesizer_UI.Model.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:beh="clr-namespace:CBSynthesizer_UI.ViewModel.Behaviors"
+        mc:Ignorable="d"
+        Title="CBSynthesizer" Height="760" Width="1180"
+        WindowStartupLocation="CenterScreen">
+
+    <!-- View ничего не знает о логике: только привязки к MainWindowViewModel. -->
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+
+    <!-- Горячие клавиши поведением, а не InputBindings: KeyBinding помечает
+         нажатие обработанным даже когда команда неприменима, и буква не
+         доходит до TextBox (например, при вводе названия кисти). -->
+    <beh:HotkeyInput.Hotkeys>
+        <beh:Hotkey Key="B" Command="{Binding SelectPencilToolCommand}" />
+        <beh:Hotkey Key="E" Command="{Binding SelectEraserToolCommand}" />
+        <beh:Hotkey Key="S" Command="{Binding TogglePitchSnapCommand}" />
+        <beh:Hotkey Key="Z" Modifiers="Ctrl" Command="{Binding UndoCommand}" />
+        <beh:Hotkey Key="Y" Modifiers="Ctrl" Command="{Binding RedoCommand}" />
+        <beh:Hotkey Key="Z" Modifiers="Ctrl+Shift" Command="{Binding RedoCommand}" />
+        <beh:Hotkey Key="OemPlus" Modifiers="Ctrl" Command="{Binding ZoomInCommand}" />
+        <!-- На многих раскладках «+» — это Shift+=, поэтому нужен и такой вариант. -->
+        <beh:Hotkey Key="OemPlus" Modifiers="Ctrl+Shift" Command="{Binding ZoomInCommand}" />
+        <beh:Hotkey Key="OemMinus" Modifiers="Ctrl" Command="{Binding ZoomOutCommand}" />
+        <beh:Hotkey Key="D0" Modifiers="Ctrl" Command="{Binding ZoomResetCommand}" />
+    </beh:HotkeyInput.Hotkeys>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="280" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.Row="0" Grid.ColumnSpan="3" HorizontalAlignment="Center" Orientation="Horizontal">
+            <Label Content="CBSynthesizer" FontSize="16" FontWeight="Bold" />
+            <Label Content="спектрограмма и синтез" Foreground="Gray" />
+        </StackPanel>
+
+        <!-- ===== Кисти ===== -->
+        <StackPanel Grid.Row="1" Grid.Column="0" Margin="10" VerticalAlignment="Top">
+            <TextBlock Text="Кисти" FontWeight="Bold" FontSize="16" Margin="0,0,0,8" />
+
+            <TextBlock Text="Инструмент:" />
+            <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
+                <RadioButton Content="Кисть"
+                             GroupName="ToolMode"
+                             IsChecked="{Binding IsPencilTool, Mode=TwoWay}"
+                             Margin="0,0,14,0" />
+                <RadioButton Content="Ластик"
+                             GroupName="ToolMode"
+                             IsChecked="{Binding IsEraserTool, Mode=TwoWay}" />
+            </StackPanel>
+            <TextBlock Text="B — кисть, E — ластик" FontSize="10" Foreground="Gray"
+                       Margin="0,-4,0,8" />
+
+            <ToggleButton Content="Привязка к нотам (S)"
+                          IsChecked="{Binding IsPitchSnapEnabled, Mode=TwoWay}"
+                          Margin="0,0,0,2" />
+            <TextBlock FontSize="10" Foreground="Gray" Margin="0,0,0,10"
+                       Text="{Binding TuningDescription}" />
+
+            <StackPanel Visibility="{Binding IsPencilTool, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Пресет:" />
+                <ComboBox Margin="0,2,0,8"
+                          ItemsSource="{Binding Brushes}"
+                          DisplayMemberPath="Name"
+                          SelectedItem="{Binding SelectedBrush, Mode=TwoWay}" />
+
+                <TextBlock Text="Тип отпечатка:" />
+                <ComboBox Margin="0,2,0,8"
+                          ItemsSource="{Binding BrushKinds}"
+                          DisplayMemberPath="Value"
+                          SelectedValuePath="Key"
+                          SelectedValue="{Binding SelectedBrushKind, Mode=TwoWay}" />
+
+                <TextBlock Text="Размер:" />
+                <Slider Minimum="1" Maximum="50"
+                        Value="{Binding BrushSize, Mode=TwoWay}" />
+
+                <TextBlock Text="Непрозрачность:" />
+                <Slider Minimum="0.05" Maximum="1"
+                        Value="{Binding BrushOpacity, Mode=TwoWay}" />
+
+                <TextBlock Text="Плотность (аэрограф):" />
+                <Slider Minimum="0.05" Maximum="1"
+                        Value="{Binding BrushFlow, Mode=TwoWay}" />
+
+                <TextBlock Text="Шаг:" />
+                <Slider Minimum="0.02" Maximum="1"
+                        Value="{Binding BrushSpacing, Mode=TwoWay}" />
+
+                <TextBlock Text="Название:" Margin="0,8,0,0" />
+                <TextBox Margin="0,2,0,0"
+                         Text="{Binding BrushName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                <Button Content="Сохранить в базу"
+                        Margin="0,8,0,0" Command="{Binding SaveBrushCommand}" />
+                <Button Content="Удалить кисть"
+                        Margin="0,4,0,0" Command="{Binding DeleteBrushCommand}" />
+
+                <TextBlock FontSize="11" Foreground="DarkGreen"
+                           TextWrapping="Wrap" Margin="0,8,0,0"
+                           Text="{Binding BrushStatus}" />
+            </StackPanel>
+
+            <StackPanel Visibility="{Binding IsEraserTool, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Настройки ластика" FontWeight="Bold" Margin="0,0,0,6" />
+
+                <TextBlock Text="Размер:" />
+                <Slider Minimum="1" Maximum="80"
+                        Value="{Binding EraserSize, Mode=TwoWay}" />
+
+                <TextBlock Text="Жёсткость:" />
+                <Slider Minimum="0" Maximum="1"
+                        Value="{Binding EraserHardness, Mode=TwoWay}" />
+
+                <TextBlock Text="Прозрачность:" />
+                <Slider Minimum="0.05" Maximum="1"
+                        Value="{Binding EraserOpacity, Mode=TwoWay}" />
+
+                <TextBlock Text="1 — стирает полностью, меньше — постепенно"
+                           FontSize="10" Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+
+            <TextBlock FontSize="10" Foreground="Gray"
+                       TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="{Binding BrushDbPath}" />
+        </StackPanel>
+
+        <!-- ===== Холст ===== -->
+        <Grid Grid.Row="1" Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Масштаб холста: кнопки и процент; Ctrl+колесо делает то же самое. -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,4">
+                <Button Content="−" Width="26" Padding="0"
+                        Command="{Binding ZoomOutCommand}" ToolTip="Уменьшить (Ctrl+-)" />
+                <TextBlock Text="{Binding ZoomText}" Width="56" TextAlignment="Center"
+                           VerticalAlignment="Center" />
+                <Button Content="+" Width="26" Padding="0"
+                        Command="{Binding ZoomInCommand}" ToolTip="Увеличить (Ctrl++)" />
+                <Button Content="100 %" Margin="10,0,0,0" Padding="8,0"
+                        Command="{Binding ZoomResetCommand}" ToolTip="Сбросить масштаб" />
+            </StackPanel>
+
+            <ScrollViewer Grid.Row="1"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Auto"
+                          CanContentScroll="False"
+                          beh:ZoomWheel.Command="{Binding ZoomCommand}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top">
+            <Canvas Height="22" Margin="0,0,0,2"
+                    Width="{Binding CanvasDisplayWidth}"
+                    Background="#FF1E1E1E" ClipToBounds="True" Cursor="SizeWE"
+                    beh:SizeWatcher.Command="{Binding RulerSizeCommand}"
+                    beh:MouseInput.DownCommand="{Binding RulerDownCommand}"
+                    beh:MouseInput.MoveCommand="{Binding RulerMoveCommand}"
+                    beh:MouseInput.UpCommand="{Binding RulerUpCommand}">
+
+                <!-- Деления линейки: данные приходят из ViewModel, вид — из шаблона. -->
+                <ItemsControl ItemsSource="{Binding RulerTicks}"
+                              Width="{Binding CanvasDisplayWidth}" Height="22"
+                              IsHitTestVisible="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Canvas />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="Canvas.Left" Value="{Binding X}" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Canvas Height="22" Width="0">
+                                <Line X1="0" X2="0" Y1="{Binding Top}" Y2="22"
+                                      Stroke="#FF9A9A9A" StrokeThickness="1" />
+                                <TextBlock Text="{Binding Label}" FontSize="9"
+                                           Foreground="#FFC8C8C8"
+                                           Canvas.Left="3" Canvas.Top="0" />
+                            </Canvas>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Rectangle Width="7" Height="22"
+                           Fill="#FFFF3333" Stroke="White" StrokeThickness="1"
+                           IsHitTestVisible="False"
+                           Canvas.Left="{Binding PlayheadLeft}" />
+            </Canvas>
+
+            <Grid>
+                <Image Width="{Binding CanvasDisplayWidth}"
+                       Height="{Binding CanvasDisplayHeight}"
+                       Source="{Binding CanvasImage}"
+                       Cursor="{Binding CanvasCursor}"
+                       RenderOptions.BitmapScalingMode="{Binding CanvasScalingMode}"
+                       beh:MouseInput.DownCommand="{Binding CanvasDownCommand}"
+                       beh:MouseInput.MoveCommand="{Binding CanvasMoveCommand}"
+                       beh:MouseInput.UpCommand="{Binding CanvasUpCommand}"
+                       beh:MouseInput.LeaveCommand="{Binding CanvasLeaveCommand}" />
+                <Canvas ClipToBounds="True"
+                        IsHitTestVisible="False"
+                        beh:SizeWatcher.Command="{Binding OverlaySizeCommand}">
+                    <!-- Подсветка строки ноты, к которой привязан курсор. -->
+                    <Rectangle Width="{Binding CanvasDisplayWidth}" Height="1"
+                               Fill="#FF29E0FF" Opacity="0.85"
+                               Canvas.Top="{Binding SnapLineTop}"
+                               Visibility="{Binding SnapHintVisible, Converter={StaticResource BoolToVis}}" />
+                    <Rectangle Width="7" Height="{Binding PlayheadLineHeight}"
+                               Fill="#55FF3333" Stroke="#FFFF3333" StrokeThickness="1"
+                               Canvas.Left="{Binding PlayheadLineLeft}" Canvas.Top="0" />
+                </Canvas>
+                <Border Background="#CC101010" CornerRadius="3" Padding="6,2"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
+                        IsHitTestVisible="False"
+                        Visibility="{Binding SnapHintVisible, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding SnapHint}" FontSize="11"
+                               Foreground="#FF29E0FF" />
+                </Border>
+            </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- ===== Спектрограмма ===== -->
+        <StackPanel Grid.Row="1" Grid.Column="2" Margin="10" VerticalAlignment="Top">
+            <TextBlock Text="Спектрограмма" FontWeight="Bold" FontSize="16" Margin="0,0,0,8" />
+
+            <Button Content="Сохранить спектрограмму"
+                    Command="{Binding SaveSpectrogramCommand}" />
+            <Button Content="{Binding PlayButtonText}"
+                    Margin="0,4,0,0" Command="{Binding PlayAudioCommand}" />
+            <Button Content="Загрузить спектрограмму"
+                    Margin="0,4,0,0" Command="{Binding LoadSpectrogramCommand}" />
+            <Button Content="Очистить"
+                    Margin="0,4,0,0" Command="{Binding ClearSpectrogramCommand}" />
+
+            <TextBlock TextWrapping="Wrap"
+                       Margin="0,8,0,0"
+                       Text="{Binding StatusText}" />
+
+            <TextBlock Margin="0,8,0,0" FontWeight="Bold"
+                       Text="{Binding PlayheadTimeText}" />
+
+            <TextBlock Text="Превью:" Margin="0,16,0,0" />
+            <Image MinWidth="256" MinHeight="128"
+                   Width="256" Height="128" Margin="0,4,0,0"
+                   Source="{Binding PreviewImage}"
+                   RenderOptions.BitmapScalingMode="Linear" />
+        </StackPanel>
+    </Grid>
+</Window>
