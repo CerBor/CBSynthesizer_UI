@@ -225,16 +225,18 @@
                                Fill="#55FF3333" Stroke="#FFFF3333" StrokeThickness="1"
                                Canvas.Left="{Binding PlayheadLineLeft}" Canvas.Top="0" />
                 </Canvas>
-                <Border Background="#CC101010" CornerRadius="3" Padding="6,2"
-                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
-                        IsHitTestVisible="False"
-                        Visibility="{Binding SnapHintVisible, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="{Binding SnapHint}" FontSize="11"
-                               Foreground="#FF29E0FF" />
-                </Border>
             </Grid>
                 </StackPanel>
             </ScrollViewer>
+            <Border Grid.Row="1"
+                    Background="#CC101010" CornerRadius="3" Padding="6,2"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
+                    Panel.ZIndex="1"
+                    IsHitTestVisible="False"
+                    Visibility="{Binding SnapHintVisible, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding SnapHint}" FontSize="11"
+                           Foreground="#FF29E0FF" />
+            </Border>
         </Grid>
 
         <!-- ===== Спектрограмма ===== -->
