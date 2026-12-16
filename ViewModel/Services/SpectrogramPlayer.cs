@@ -73,12 +73,6 @@ namespace CBSynthesizer_UI.ViewModel.Services
             int startSample = Math.Clamp(
                 (int)Math.Round(fromFraction * totalSamples), 0, Math.Max(0, totalSamples - 1));
 
-            // Плейхед в самом конце не должен молча начинать клип с нуля:
-            // отступаем назад на минимальный слышимый фрагмент (250 мс).
-            const int MinSegmentSamples = SpectrogramSynth.SampleRate / 4;
-            if (startSample > totalSamples - MinSegmentSamples)
-                startSample = Math.Max(0, totalSamples - MinSegmentSamples);
-
             var segment = new byte[(totalSamples - startSample) * 2];
             Buffer.BlockCopy(pcm, startSample * 2, segment, 0, segment.Length);
 

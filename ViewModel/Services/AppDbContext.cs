@@ -51,17 +51,6 @@ namespace CBSynthesizer_UI.ViewModel.Services
             using var db = CreateContext();
             db.Database.EnsureCreated();
 
-            // В enum раньше был тип кисти Marker без собственной реализации
-            // отпечатка (рисовал как круглая). Тип удалён; записи со старым
-            // значением переводим в Round, иначе EF не сможет их прочитать.
-            // UPDATE гоняем только когда такие записи действительно есть:
-            // лишняя запись на старте мешает БД, открытой только на чтение.
-            int legacyMarkers = db.Database
-                .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM Brushes WHERE Kind = 'Marker'")
-                .Single();
-            if (legacyMarkers > 0)
-                db.Database.ExecuteSqlRaw("UPDATE Brushes SET Kind = 'Round' WHERE Kind = 'Marker'");
-
             if (db.Brushes.Any())
                 return;
 

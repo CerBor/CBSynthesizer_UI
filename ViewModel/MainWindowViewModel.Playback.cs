@@ -203,6 +203,13 @@ namespace CBSynthesizer_UI.ViewModel
 
                 if (pcm is null || pcm.Length < 2) return;
 
+                // Плейхед в конце (после проигрывания или перетаскивания):
+                // начинаем прослушивание с начала холста.
+                int startSample = (int)Math.Round(_playheadFraction * pcm.Length);
+                int endThreshold = Math.Min(SpectrogramSynth.SampleRate / 4, pcm.Length / 4);
+                if (pcm.Length - startSample <= endThreshold)
+                    PlayheadFraction = 0;
+
                 _scrub.Silence();
                 _player.Play(pcm, _playheadFraction);
                 _positionTimer.Start();
