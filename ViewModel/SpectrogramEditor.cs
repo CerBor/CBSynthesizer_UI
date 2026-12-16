@@ -310,11 +310,30 @@ namespace CBSynthesizer_UI.ViewModel
             return true;
         }
 
-        /// <summary>Пустой холст (белый лист) с чистой историей.</summary>
+        /// <summary>Очистить холст (белый лист); действие обратимо через Undo.</summary>
         public void Clear()
         {
-            Array.Fill(Pixels, (byte)255);
-            ResetHistory();
+            if (_strokeActive) return;
+
+            var rect = new Int32Rect(0, 0, Width, Height);
+            var after = new byte[Pixels.Length];
+            Array.Fill(after, (byte)255);
+
+            var entry = new UndoEntry
+            {
+                Rect = rect,
+                Before = ExtractRegion(Pixels, rect),
+                After = after
+            };
+
+            ClearRedo();
+            _undoStack.Add(entry);
+            _historyBytes += entry.Bytes;
+            TrimHistory();
+
+            Buffer.BlockCopy(after, 0, Pixels, 0, Pixels.Length);
+            _strokeDirty = default;
+            _frameDirty = default;
             RedrawAll();
         }
 
