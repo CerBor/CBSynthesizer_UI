@@ -13,7 +13,7 @@ namespace CBSynthesizer_UI.ViewModel
     public sealed partial class MainWindowViewModel
     {
         private bool _syncingBrushUi;
-        private IReadOnlyList<BrushPreset> _brushes = Array.Empty<BrushPreset>();
+        private List<BrushPreset> _brushes = new List<BrushPreset>();
         private BrushPreset? _selectedBrush;
         private BrushKind _selectedBrushKind;
         private string _brushName = string.Empty;
@@ -25,7 +25,7 @@ namespace CBSynthesizer_UI.ViewModel
         private string _brushDbPath = string.Empty;
 
         /// <summary>Подписи типов отпечатка для ComboBox (Key — значение для привязки).</summary>
-        public IReadOnlyList<KeyValuePair<BrushKind, string>> BrushKinds { get; } = new[]
+        public KeyValuePair<BrushKind, string>[] BrushKinds { get; } = new[]
         {
             new KeyValuePair<BrushKind, string>(BrushKind.Round, "Круглая (карандаш)"),
             new KeyValuePair<BrushKind, string>(BrushKind.Soft, "Мягкая"),
@@ -33,10 +33,10 @@ namespace CBSynthesizer_UI.ViewModel
             new KeyValuePair<BrushKind, string>(BrushKind.Spray, "Аэрограф (точки)")
         };
 
-        public IReadOnlyList<BrushPreset> Brushes
+        public List<BrushPreset> Brushes
         {
             get => _brushes;
-            private set => Set(ref _brushes, value);
+            private set => Set(ref _brushes, value, nameof(Brushes));
         }
 
         public BrushPreset? SelectedBrush
@@ -47,7 +47,7 @@ namespace CBSynthesizer_UI.ViewModel
                 if (ReferenceEquals(_selectedBrush, value)) return;
 
                 _selectedBrush = value;
-                OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectedBrush));
 
                 if (value is not null) ApplyBrush(value);
                 BrushStatus = string.Empty;
@@ -59,7 +59,7 @@ namespace CBSynthesizer_UI.ViewModel
             get => _selectedBrushKind;
             set
             {
-                if (!Set(ref _selectedBrushKind, value) || _syncingBrushUi) return;
+                if (!Set(ref _selectedBrushKind, value, nameof(SelectedBrushKind)) || _syncingBrushUi) return;
                 _editor.ActiveBrush.Kind = value;
             }
         }
@@ -67,7 +67,7 @@ namespace CBSynthesizer_UI.ViewModel
         public string BrushName
         {
             get => _brushName;
-            set => Set(ref _brushName, value);
+            set => Set(ref _brushName, value, nameof(BrushName));
         }
 
         public double BrushSize
@@ -75,7 +75,7 @@ namespace CBSynthesizer_UI.ViewModel
             get => _brushSize;
             set
             {
-                if (!Set(ref _brushSize, value) || _syncingBrushUi) return;
+                if (!Set(ref _brushSize, value, nameof(BrushSize)) || _syncingBrushUi) return;
                 _editor.ActiveBrush.Size = value;
             }
         }
@@ -85,7 +85,7 @@ namespace CBSynthesizer_UI.ViewModel
             get => _brushOpacity;
             set
             {
-                if (!Set(ref _brushOpacity, value) || _syncingBrushUi) return;
+                if (!Set(ref _brushOpacity, value, nameof(BrushOpacity)) || _syncingBrushUi) return;
                 _editor.ActiveBrush.Opacity = value;
             }
         }
@@ -95,7 +95,7 @@ namespace CBSynthesizer_UI.ViewModel
             get => _brushFlow;
             set
             {
-                if (!Set(ref _brushFlow, value) || _syncingBrushUi) return;
+                if (!Set(ref _brushFlow, value, nameof(BrushFlow)) || _syncingBrushUi) return;
                 _editor.ActiveBrush.Flow = value;
             }
         }
@@ -105,7 +105,7 @@ namespace CBSynthesizer_UI.ViewModel
             get => _brushSpacing;
             set
             {
-                if (!Set(ref _brushSpacing, value) || _syncingBrushUi) return;
+                if (!Set(ref _brushSpacing, value, nameof(BrushSpacing)) || _syncingBrushUi) return;
                 _editor.ActiveBrush.Spacing = value;
             }
         }
@@ -117,7 +117,7 @@ namespace CBSynthesizer_UI.ViewModel
             {
                 if (_editor.EraserSize == value) return;
                 _editor.EraserSize = value;
-                OnPropertyChanged();
+                OnPropertyChanged(nameof(EraserSize));
             }
         }
 
@@ -128,7 +128,7 @@ namespace CBSynthesizer_UI.ViewModel
             {
                 if (_editor.EraserHardness == value) return;
                 _editor.EraserHardness = value;
-                OnPropertyChanged();
+                OnPropertyChanged(nameof(EraserHardness));
             }
         }
 
@@ -139,20 +139,20 @@ namespace CBSynthesizer_UI.ViewModel
             {
                 if (_editor.EraserOpacity == value) return;
                 _editor.EraserOpacity = value;
-                OnPropertyChanged();
+                OnPropertyChanged(nameof(EraserOpacity));
             }
         }
 
         public string BrushStatus
         {
             get => _brushStatus;
-            private set => Set(ref _brushStatus, value);
+            private set => Set(ref _brushStatus, value, nameof(BrushStatus));
         }
 
         public string BrushDbPath
         {
             get => _brushDbPath;
-            private set => Set(ref _brushDbPath, value);
+            private set => Set(ref _brushDbPath, value, nameof(BrushDbPath));
         }
 
         private void InitializeBrushDatabase()

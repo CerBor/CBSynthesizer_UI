@@ -42,7 +42,7 @@ namespace CBSynthesizer_UI.ViewModel
             get => _playheadFraction;
             private set
             {
-                if (!Set(ref _playheadFraction, value)) return;
+                if (!Set(ref _playheadFraction, value, nameof(PlayheadFraction))) return;
                 UpdatePlayhead();
             }
         }
@@ -61,7 +61,7 @@ namespace CBSynthesizer_UI.ViewModel
         public double RulerWidth
         {
             get => _rulerWidth;
-            private set => Set(ref _rulerWidth, value);
+            private set => Set(ref _rulerWidth, value, nameof(RulerWidth));
         }
 
         // ===== Ввод по линейке =====

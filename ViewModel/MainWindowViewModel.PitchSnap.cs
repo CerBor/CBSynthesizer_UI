@@ -25,7 +25,7 @@ namespace CBSynthesizer_UI.ViewModel
             get => _pitchSnapEnabled;
             set
             {
-                if (!Set(ref _pitchSnapEnabled, value)) return;
+                if (!Set(ref _pitchSnapEnabled, value, nameof(IsPitchSnapEnabled))) return;
                 ApplyPitchSnap();
             }
         }
@@ -34,13 +34,13 @@ namespace CBSynthesizer_UI.ViewModel
         public string SnapHint
         {
             get => _snapHint;
-            private set => Set(ref _snapHint, value);
+            private set => Set(ref _snapHint, value, nameof(SnapHint));
         }
 
         public bool SnapHintVisible
         {
             get => _snapHintVisible;
-            private set => Set(ref _snapHintVisible, value);
+            private set => Set(ref _snapHintVisible, value, nameof(SnapHintVisible));
         }
 
         /// <summary>
@@ -49,7 +49,7 @@ namespace CBSynthesizer_UI.ViewModel
         public double SnapLineTop
         {
             get => _snapLineTop;
-            private set => Set(ref _snapLineTop, value);
+            private set => Set(ref _snapLineTop, value, nameof(SnapLineTop));
         }
 
         /// <summary>Текущий строй — человекочитаемо, для панели инструментов.</summary>

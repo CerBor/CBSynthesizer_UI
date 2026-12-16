@@ -2,7 +2,6 @@ using CBSynthesizer_UI.ViewModel.Behaviors;
 using CBSynthesizer_UI.ViewModel.Services;
 using System;
 using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -119,7 +118,7 @@ namespace CBSynthesizer_UI.ViewModel
             get => _zoom;
             private set
             {
-                if (!Set(ref _zoom, value)) return;
+                if (!Set(ref _zoom, value, nameof(Zoom))) return;
                 OnZoomChanged();
             }
         }
@@ -137,27 +136,27 @@ namespace CBSynthesizer_UI.ViewModel
         public Cursor CanvasCursor
         {
             get => _canvasCursor;
-            private set => Set(ref _canvasCursor, value);
+            private set => Set(ref _canvasCursor, value, nameof(CanvasCursor));
         }
 
         // ===== Превью спектрограммы =====
         public ImageSource? PreviewImage
         {
             get => _previewImage;
-            private set => Set(ref _previewImage, value);
+            private set => Set(ref _previewImage, value, nameof(PreviewImage));
         }
 
         // ===== Статусы =====
         public string StatusText
         {
             get => _statusText;
-            set => Set(ref _statusText, value);
+            set => Set(ref _statusText, value, nameof(StatusText));
         }
 
         public string PlayButtonText
         {
             get => _playButtonText;
-            set => Set(ref _playButtonText, value);
+            set => Set(ref _playButtonText, value, nameof(PlayButtonText));
         }
 
         // ===== Команды =====
@@ -320,12 +319,12 @@ namespace CBSynthesizer_UI.ViewModel
         // ============================================================
         //  INotifyPropertyChanged
         // ============================================================
-        private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+        private void OnPropertyChanged(string propertyName)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
-        private bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+        private bool Set<T>(ref T field, T value, string propertyName)
         {
-            if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+            if (object.Equals(field, value)) return false;
 
             field = value;
             OnPropertyChanged(propertyName);

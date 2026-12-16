@@ -22,13 +22,12 @@ namespace CBSynthesizer_UI.ViewModel.Services
 
         /// <summary>
         /// Когда false — провайдер выдаёт тишину. Поле пишется из UI-потока,
-        /// читается аудиопотоком, поэтому volatile: без него аудио-callback
-        /// может не увидеть новое значение.
+        /// читается аудиопотоком.
         /// </summary>
-        public volatile bool Enabled;
+        public bool Enabled;
 
         /// <summary>Начальный сэмпл фрагмента (задаётся из UI-потока, см. выше).</summary>
-        public volatile int StartSample;
+        public int StartSample;
 
         /// <summary>
         /// Номер запроса скраба. Увеличивается на каждый <c>Scrub</c>, чтобы
@@ -36,7 +35,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
         /// сравнения <see cref="StartSample"/> мало (после <c>Silence</c>
         /// позиция та же, а курсор фрагмента уже в конце).
         /// </summary>
-        public volatile int Generation;
+        public int Generation;
 
         public ScrubSampleProvider(Func<short[]?> source, int sampleRate, int fragmentMs = 60)
         {
