@@ -20,6 +20,7 @@
         <beh:Hotkey Key="B" Command="{Binding SelectPencilToolCommand}" />
         <beh:Hotkey Key="E" Command="{Binding SelectEraserToolCommand}" />
         <beh:Hotkey Key="S" Command="{Binding TogglePitchSnapCommand}" />
+        <beh:Hotkey Key="Space" Command="{Binding PlayAudioCommand}" />
         <beh:Hotkey Key="Z" Modifiers="Ctrl" Command="{Binding UndoCommand}" />
         <beh:Hotkey Key="Y" Modifiers="Ctrl" Command="{Binding RedoCommand}" />
         <beh:Hotkey Key="Z" Modifiers="Ctrl+Shift" Command="{Binding RedoCommand}" />

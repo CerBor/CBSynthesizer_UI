@@ -59,7 +59,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
             => Mouse.OverrideCursor = waiting ? Cursors.Wait : null;
 
         public static bool IsTextInputFocused()
-            => Keyboard.FocusedElement is TextBoxBase or PasswordBox
+            => Keyboard.FocusedElement is TextBoxBase
                || Keyboard.FocusedElement is ComboBox { IsEditable: true };
     }
 }
