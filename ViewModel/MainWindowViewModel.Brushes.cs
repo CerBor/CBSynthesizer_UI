@@ -20,7 +20,6 @@ namespace CBSynthesizer_UI.ViewModel
         private double _brushSize = 2.5;
         private double _brushOpacity = 1.0;
         private double _brushFlow = 0.5;
-        private double _brushSpacing = 0.15;
         private string _brushStatus = string.Empty;
         private string _brushDbPath = string.Empty;
 
@@ -100,16 +99,6 @@ namespace CBSynthesizer_UI.ViewModel
             }
         }
 
-        public double BrushSpacing
-        {
-            get => _brushSpacing;
-            set
-            {
-                if (!Set(ref _brushSpacing, value, nameof(BrushSpacing)) || _syncingBrushUi) return;
-                _editor.ActiveBrush.Spacing = value;
-            }
-        }
-
         public double EraserSize
         {
             get => _editor.EraserSize;
@@ -167,7 +156,7 @@ namespace CBSynthesizer_UI.ViewModel
             {
                 ApplyBrush(_editor.ActiveBrush);
                 BrushDbPath = "БД недоступна: " + ex.Message;
-                _dialogs.ShowWarning(
+                DialogService.ShowWarning(
                     "Не удалось открыть базу кистей. Используются встроенные настройки.\n\n" + ex.Message,
                     "База кистей");
             }
@@ -206,7 +195,6 @@ namespace CBSynthesizer_UI.ViewModel
                 BrushSize = Math.Clamp(preset.Size, 1, 50);
                 BrushOpacity = Math.Clamp(preset.Opacity, 0.05, 1);
                 BrushFlow = Math.Clamp(preset.Flow, 0.05, 1);
-                BrushSpacing = Math.Clamp(preset.Spacing, 0.02, 1);
                 SelectedBrushKind = preset.Kind;
             }
             finally
@@ -220,7 +208,7 @@ namespace CBSynthesizer_UI.ViewModel
             string name = BrushName.Trim();
             if (string.IsNullOrEmpty(name))
             {
-                _dialogs.ShowInformation("Введите название кисти.", "Кисти");
+                DialogService.ShowInformation("Введите название кисти.", "Кисти");
                 return;
             }
 
@@ -237,7 +225,6 @@ namespace CBSynthesizer_UI.ViewModel
                 preset.Kind = _editor.ActiveBrush.Kind;
                 preset.Size = _editor.ActiveBrush.Size;
                 preset.Opacity = _editor.ActiveBrush.Opacity;
-                preset.Spacing = _editor.ActiveBrush.Spacing;
                 preset.Flow = _editor.ActiveBrush.Flow;
 
                 db.SaveChanges();
@@ -247,7 +234,7 @@ namespace CBSynthesizer_UI.ViewModel
             }
             catch (Exception ex)
             {
-                _dialogs.ShowError("Не удалось сохранить кисть:\n" + ex.Message, "Кисти");
+                DialogService.ShowError("Не удалось сохранить кисть:\n" + ex.Message, "Кисти");
             }
         }
 
@@ -257,11 +244,11 @@ namespace CBSynthesizer_UI.ViewModel
 
             if (brush.IsBuiltIn)
             {
-                _dialogs.ShowInformation("Встроенную кисть удалить нельзя.", "Кисти");
+                DialogService.ShowInformation("Встроенную кисть удалить нельзя.", "Кисти");
                 return;
             }
 
-            if (!_dialogs.Confirm($"Удалить кисть «{brush.Name}»?", "Кисти")) return;
+            if (!DialogService.Confirm($"Удалить кисть «{brush.Name}»?", "Кисти")) return;
 
             try
             {
@@ -278,7 +265,7 @@ namespace CBSynthesizer_UI.ViewModel
             }
             catch (Exception ex)
             {
-                _dialogs.ShowError("Не удалось удалить кисть:\n" + ex.Message, "Кисти");
+                DialogService.ShowError("Не удалось удалить кисть:\n" + ex.Message, "Кисти");
             }
         }
     }

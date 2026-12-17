@@ -8,13 +8,13 @@ using System.Windows.Input;
 namespace CBSynthesizer_UI.ViewModel.Services
 {
     /// <summary>
-    /// Боевая реализация <see cref="IDialogService"/> поверх WPF (MessageBox,
-    /// стандартные диалоги файлов, курсор ожидания). Единственное место,
+    /// Всё, что ViewModel берёт у окна: файловые диалоги, сообщения,
+    /// курсор ожидания и текущий фокус клавиатуры. Единственное место,
     /// где ViewModel-слой прикасается к UI-примитивам.
     /// </summary>
-    public sealed class DialogService : IDialogService
+    public static class DialogService
     {
-        public string? PickOpenFile(string title, string filter)
+        public static string? PickOpenFile(string title, string filter)
         {
             var dialog = new OpenFileDialog
             {
@@ -27,7 +27,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
             return dialog.ShowDialog() == true ? dialog.FileName : null;
         }
 
-        public string? PickSaveFile(string title, string filter, string defaultExtension, string suggestedFileName)
+        public static string? PickSaveFile(string title, string filter, string defaultExtension, string suggestedFileName)
         {
             var dialog = new SaveFileDialog
             {
@@ -42,23 +42,23 @@ namespace CBSynthesizer_UI.ViewModel.Services
             return dialog.ShowDialog() == true ? dialog.FileName : null;
         }
 
-        public void ShowInformation(string message, string caption)
+        public static void ShowInformation(string message, string caption)
             => MessageBox.Show(message, caption, MessageBoxButton.OK, MessageBoxImage.Information);
 
-        public void ShowWarning(string message, string caption)
+        public static void ShowWarning(string message, string caption)
             => MessageBox.Show(message, caption, MessageBoxButton.OK, MessageBoxImage.Warning);
 
-        public void ShowError(string message, string caption)
+        public static void ShowError(string message, string caption)
             => MessageBox.Show(message, caption, MessageBoxButton.OK, MessageBoxImage.Error);
 
-        public bool Confirm(string message, string caption)
+        public static bool Confirm(string message, string caption)
             => MessageBox.Show(message, caption, MessageBoxButton.YesNo, MessageBoxImage.Question)
                == MessageBoxResult.Yes;
 
-        public void SetWaitCursor(bool waiting)
+        public static void SetWaitCursor(bool waiting)
             => Mouse.OverrideCursor = waiting ? Cursors.Wait : null;
 
-        public bool IsTextInputFocused()
+        public static bool IsTextInputFocused()
             => Keyboard.FocusedElement is TextBoxBase or PasswordBox
                || Keyboard.FocusedElement is ComboBox { IsEditable: true };
     }

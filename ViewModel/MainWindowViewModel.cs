@@ -25,8 +25,6 @@ namespace CBSynthesizer_UI.ViewModel
         private const int PreviewWidth = 256;
         private const int PreviewHeight = 128;
 
-        private readonly IDialogService _dialogs;
-        private readonly IUiDispatcher _ui;
         private readonly SpectrogramEditor _editor;
         private readonly SpectrogramPlayer _player;
         private readonly ScrubPlayer _scrub;
@@ -51,13 +49,8 @@ namespace CBSynthesizer_UI.ViewModel
         private string _playButtonText = "Прослушать";
         private bool _disposed;
 
-        public MainWindowViewModel(
-            IDialogService dialogs,
-            IUiDispatcher ui)
+        public MainWindowViewModel()
         {
-            _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
-            _ui = ui ?? throw new ArgumentNullException(nameof(ui));
-
             _editor = new SpectrogramEditor();
             _player = new SpectrogramPlayer();
             _player.Stopped += OnPlayerStopped;
@@ -253,7 +246,7 @@ namespace CBSynthesizer_UI.ViewModel
         /// </summary>
         private void SelectToolByHotkey(bool eraser)
         {
-            if (_dialogs.IsTextInputFocused()) return;
+            if (DialogService.IsTextInputFocused()) return;
             SelectTool(eraser);
         }
 

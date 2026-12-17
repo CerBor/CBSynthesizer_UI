@@ -13,7 +13,7 @@ namespace CBSynthesizer_UI.ViewModel
     {
         private void SaveSpectrogram()
         {
-            string? path = _dialogs.PickSaveFile(
+            string? path = DialogService.PickSaveFile(
                 "Сохранить спектрограмму",
                 SpectrogramFile.Filter,
                 SpectrogramFile.Extension,
@@ -23,29 +23,29 @@ namespace CBSynthesizer_UI.ViewModel
 
             try
             {
-                _dialogs.SetWaitCursor(true);
+                DialogService.SetWaitCursor(true);
                 SpectrogramFile.Save(_editor.Pixels, _editor.Width, _editor.Height, path);
                 StatusText = "Сохранено: " + Path.GetFileName(path);
             }
             catch (Exception ex)
             {
-                _dialogs.ShowError("Не удалось сохранить спектрограмму:\n" + ex.Message, "Спектрограмма");
+                DialogService.ShowError("Не удалось сохранить спектрограмму:\n" + ex.Message, "Спектрограмма");
             }
             finally
             {
-                _dialogs.SetWaitCursor(false);
+                DialogService.SetWaitCursor(false);
             }
         }
 
         private void LoadSpectrogram()
         {
-            string? path = _dialogs.PickOpenFile("Загрузить спектрограмму", SpectrogramFile.Filter);
+            string? path = DialogService.PickOpenFile("Загрузить спектрограмму", SpectrogramFile.Filter);
             if (path is null) return;
 
             try
             {
                 StopPlayback();
-                _dialogs.SetWaitCursor(true);
+                DialogService.SetWaitCursor(true);
 
                 byte[] canvas = SpectrogramFile.Load(path, _editor.Width, _editor.Height);
                 _editor.LoadPixels(canvas);
@@ -57,17 +57,17 @@ namespace CBSynthesizer_UI.ViewModel
             }
             catch (Exception ex)
             {
-                _dialogs.ShowError("Не удалось загрузить спектрограмму:\n" + ex.Message, "Спектрограмма");
+                DialogService.ShowError("Не удалось загрузить спектрограмму:\n" + ex.Message, "Спектрограмма");
             }
             finally
             {
-                _dialogs.SetWaitCursor(false);
+                DialogService.SetWaitCursor(false);
             }
         }
 
         private void ClearSpectrogram()
         {
-            if (!_dialogs.Confirm("Очистить текущую спектрограмму?", "Спектрограмма")) return;
+            if (!DialogService.Confirm("Очистить текущую спектрограмму?", "Спектрограмма")) return;
 
             StopPlayback();
 

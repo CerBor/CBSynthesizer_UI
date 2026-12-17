@@ -1,5 +1,4 @@
 using CBSynthesizer_UI.ViewModel;
-using CBSynthesizer_UI.ViewModel.Services;
 using System;
 using System.Windows;
 
@@ -18,9 +17,7 @@ namespace CBSynthesizer_UI.Model
         {
             InitializeComponent();
 
-            _viewModel = new MainWindowViewModel(
-                new DialogService(),
-                new UiDispatcher());
+            _viewModel = new MainWindowViewModel();
 
             DataContext = _viewModel;
         }

@@ -95,10 +95,6 @@
                 <Slider Minimum="0.05" Maximum="1"
                         Value="{Binding BrushFlow, Mode=TwoWay}" />
 
-                <TextBlock Text="Шаг:" />
-                <Slider Minimum="0.02" Maximum="1"
-                        Value="{Binding BrushSpacing, Mode=TwoWay}" />
-
                 <TextBlock Text="Название:" Margin="0,8,0,0" />
                 <TextBox Margin="0,2,0,0"
                          Text="{Binding BrushName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />

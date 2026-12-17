@@ -33,7 +33,6 @@ namespace CBSynthesizer_UI.ViewModel
             Kind = BrushKind.Round,
             Size = 2.5,
             Opacity = 1.0,
-            Spacing = 0.15,
             Flow = 0.5
         };
 
@@ -211,9 +210,11 @@ namespace CBSynthesizer_UI.ViewModel
             MarkDirty(ref _strokeDirty, x0, y0, x1, y1);
         }
 
-        /// <summary>Отпечатки вдоль отрезка с шагом из настроек кисти.</summary>
+        /// <summary>Отпечатки вдоль отрезка с фиксированным шагом.</summary>
         public void StrokeLine(int x0, int y0, int x1, int y1, bool erase)
         {
+            const double Spacing = 0.15;
+
             double dx = x1 - x0, dy = y1 - y0;
             double length = Math.Sqrt(dx * dx + dy * dy);
 
@@ -224,8 +225,7 @@ namespace CBSynthesizer_UI.ViewModel
             }
 
             double brushSize = erase ? EraserSize : ActiveBrush.Size;
-            double spacing = erase ? 0.15 : Math.Max(0.02, ActiveBrush.Spacing);
-            double step = Math.Max(1.0, brushSize * spacing * 2.0);
+            double step = Math.Max(1.0, brushSize * Spacing * 2.0);
             int steps = (int)Math.Ceiling(length / step);
 
             for (int i = 0; i <= steps; i++)

@@ -84,7 +84,7 @@ namespace CBSynthesizer_UI.ViewModel
         private void TogglePitchSnapByHotkey()
         {
             // Как B/E: клавиша не должна мешать набору текста.
-            if (_dialogs.IsTextInputFocused()) return;
+            if (DialogService.IsTextInputFocused()) return;
             TogglePitchSnap();
         }
 

@@ -8,15 +8,9 @@ namespace CBSynthesizer_UI.ViewModel.Services
     /// Маршалинг вызовов в UI-поток. Нужен там, где событие приходит
     /// из чужого потока (аудиоустройство).
     /// </summary>
-    public interface IUiDispatcher
+    public static class UiDispatcher
     {
-        void Post(Action action);
-    }
-
-    /// <inheritdoc />
-    public sealed class UiDispatcher : IUiDispatcher
-    {
-        public void Post(Action action)
+        public static void Post(Action action)
         {
             ArgumentNullException.ThrowIfNull(action);
 

@@ -195,7 +195,7 @@ namespace CBSynthesizer_UI.ViewModel
 
             try
             {
-                _dialogs.SetWaitCursor(true);
+                DialogService.SetWaitCursor(true);
 
                 var watch = Stopwatch.StartNew();
                 short[]? pcm = GetPcm();
@@ -223,18 +223,18 @@ namespace CBSynthesizer_UI.ViewModel
             catch (Exception ex)
             {
                 StopPlayback();
-                _dialogs.ShowError("Не удалось воспроизвести спектрограмму:\n" + ex.Message, "Спектрограмма");
+                DialogService.ShowError("Не удалось воспроизвести спектрограмму:\n" + ex.Message, "Спектрограмма");
             }
             finally
             {
-                _dialogs.SetWaitCursor(false);
+                DialogService.SetWaitCursor(false);
             }
         }
 
         /// <summary>Событие приходит из аудиопотока — возвращаемся в UI-поток.</summary>
         private void OnPlayerStopped(object? sender, StoppedEventArgs e)
         {
-            _ui.Post(() =>
+            UiDispatcher.Post(() =>
             {
                 // Окно могли закрыть, пока событие летело в UI-поток.
                 if (_disposed) return;
@@ -243,7 +243,7 @@ namespace CBSynthesizer_UI.ViewModel
 
                 if (e.Exception is not null)
                 {
-                    _dialogs.ShowError("Ошибка воспроизведения:\n" + e.Exception.Message, "Спектрограмма");
+                    DialogService.ShowError("Ошибка воспроизведения:\n" + e.Exception.Message, "Спектрограмма");
                 }
                 else
                 {

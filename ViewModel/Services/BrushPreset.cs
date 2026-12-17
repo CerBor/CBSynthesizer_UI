@@ -26,9 +26,6 @@ namespace CBSynthesizer_UI.ViewModel.Services
         /// <summary>Непрозрачность одного отпечатка (0..1).</summary>
         public double Opacity { get; set; } = 1.0;
 
-        /// <summary>Шаг между отпечатками вдоль линии (доля диаметра).</summary>
-        public double Spacing { get; set; } = 0.15;
-
         /// <summary>Плотность для аэрографа (0..1).</summary>
         public double Flow { get; set; } = 0.5;
 

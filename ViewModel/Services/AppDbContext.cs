@@ -68,7 +68,6 @@ namespace CBSynthesizer_UI.ViewModel.Services
                     Kind = BrushKind.Round,
                     Size = 2.5,
                     Opacity = 1.0,
-                    Spacing = 0.15,
                     Flow = 0.5,
                     IsBuiltIn = true
                 },
@@ -78,7 +77,6 @@ namespace CBSynthesizer_UI.ViewModel.Services
                     Kind = BrushKind.Soft,
                     Size = 10.0,
                     Opacity = 0.75,
-                    Spacing = 0.10,
                     Flow = 0.5,
                     IsBuiltIn = true
                 },
@@ -88,7 +86,6 @@ namespace CBSynthesizer_UI.ViewModel.Services
                     Kind = BrushKind.Spray,
                     Size = 16.0,
                     Opacity = 0.45,
-                    Spacing = 0.08,
                     Flow = 0.40,
                     IsBuiltIn = true
                 },
@@ -98,7 +95,6 @@ namespace CBSynthesizer_UI.ViewModel.Services
                     Kind = BrushKind.Spray,
                     Size = 28.0,
                     Opacity = 0.25,
-                    Spacing = 0.06,
                     Flow = 0.90,
                     IsBuiltIn = true
                 },
@@ -108,7 +104,6 @@ namespace CBSynthesizer_UI.ViewModel.Services
                     Kind = BrushKind.Square,
                     Size = 6.0,
                     Opacity = 0.90,
-                    Spacing = 0.15,
                     Flow = 0.5,
                     IsBuiltIn = true
                 }
