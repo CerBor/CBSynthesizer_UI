@@ -12,16 +12,16 @@ namespace CBSynthesizer_UI.ViewModel.Services
     /// </summary>
     internal sealed class SpectrogramPlayer : IDisposable
     {
-        private readonly Stopwatch _clock = new();
+        private readonly Stopwatch _clock = new(); // Т.к. DateTime.Now имеет связь с системным временем, а Stopwatch нет.
 
-        private WaveOutEvent? _waveOut;
-        private RawSourceWaveStream? _playbackStream;
-        private MemoryStream? _pcmStream;
+        private WaveOutEvent? _waveOut; // доступ к аудио
+        private RawSourceWaveStream? _playbackStream; // читаем Stream и играет в waveOut
+        private MemoryStream? _pcmStream; // поток, преобразовывает из byte[] в Stream
 
-        private int _startSample;
-        private int _totalSamples;
-        private long _lastReportedSample;
-        private double _lastReportAt;
+        private int _startSample; // с какого семпла начинается прослушивание
+        private int _totalSamples; // Чтобы перевести «позицию в сэмплах» в долю холста (0..1). Бин - насколько часто встречаются частоты, семпл - громкость в один момент времени (некая сумма бинов)
+        private long _lastReportedSample; // Последняя позиция, которую сообщил _playbackStream.Position
+        private double _lastReportAt; // Время (в секундах от _clock), когда последний раз обновился _lastReportedSample. Надо для гладкой позиции воспроизведения.
 
         public bool IsPlaying => _waveOut is not null;
 
@@ -29,11 +29,11 @@ namespace CBSynthesizer_UI.ViewModel.Services
         public double StartSeconds { get; private set; }
 
         /// <summary>Длительность фрагмента, секунды.</summary>
-        public double SegmentSeconds { get; private set; }
+        public double SegmentSeconds { get; private set; } // для StatusText
 
-        public event EventHandler<StoppedEventArgs>? Stopped;
+        public event EventHandler<StoppedEventArgs>? Stopped; // для передачи во ViewModel
 
-        /// <summary>Текущая позиция воспроизведения в долях холста (0..1).</summary>
+        /// <summary>Текущая позиция воспроизведения в долях холста (0..1).</summary> // для показа позиции плейхеда
         public double Fraction
         {
             get
@@ -148,12 +148,13 @@ namespace CBSynthesizer_UI.ViewModel.Services
     /// </summary>
     internal sealed class ScrubPlayer : IDisposable
     {
-        private readonly Func<short[]?> _pcmSource;
+        private readonly Func<short[]?> _pcmSource; // Если в SpectrogramPlayer это копирует PCM в буфер на старте, тут оно читает на лету во время движения скраба. Потокобезопасность
 
         private WaveOutEvent? _waveOut;
         private ScrubSampleProvider? _provider;
-        private double _lastFraction = -1;
+        private double _lastFraction = -1; // чтоб не проигрывать миллиард раз в секунду
 
+        // Конструктор только сохраняет источник pcm.
         public ScrubPlayer(Func<short[]?> pcmSource)
         {
             _pcmSource = pcmSource;

@@ -8,11 +8,21 @@ namespace CBSynthesizer_UI.ViewModel.Services
     /// </summary>
     public class AppDbContext : DbContext
     {
-        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+        public AppDbContext()
         {
+            // EnsureCreated создаёт БД и применяет сиды из OnModelCreating
+            // только при первом запуске. При последующих запусках возвращает false.
+            Database.EnsureCreated();
+            Brushes.Load();
         }
 
         public DbSet<BrushPreset> Brushes => Set<BrushPreset>();
+
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            Directory.CreateDirectory(BrushDatabase.DirectoryPath);
+            optionsBuilder.UseSqlite($"Data Source={BrushDatabase.DatabasePath}");
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -21,6 +31,9 @@ namespace CBSynthesizer_UI.ViewModel.Services
             brush.HasKey(b => b.Id);
             brush.Property(b => b.Name).IsRequired().HasMaxLength(120);
             brush.Property(b => b.Kind).HasConversion<string>().HasMaxLength(32);
+
+            // Сид-данные: EF Core сам вставит их при первом EnsureCreated.
+            brush.HasData(BrushDatabase.CreateDefaultBrushes());
         }
     }
 
@@ -37,33 +50,27 @@ namespace CBSynthesizer_UI.ViewModel.Services
 
         public static AppDbContext CreateContext()
         {
-            Directory.CreateDirectory(DirectoryPath);
-
-            var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite($"Data Source={DatabasePath}")
-                .Options;
-
-            return new AppDbContext(options);
+            // Конфигурация провайдера и EnsureCreated уже в AppDbContext.
+            return new AppDbContext();
         }
 
         public static void Initialize()
         {
+            // Создание и немедленное освобождение контекста —
+            // этого достаточно, чтобы сработал конструктор AppDbContext
+            // (EnsureCreated + загрузка кистей).
             using var db = CreateContext();
-            db.Database.EnsureCreated();
-
-            if (db.Brushes.Any())
-                return;
-
-            db.Brushes.AddRange(CreateDefaultBrushes());
-            db.SaveChanges();
         }
 
         public static IEnumerable<BrushPreset> CreateDefaultBrushes()
         {
+            // ВАЖНО: для HasData нужны явные Id — иначе EF Core не знает,
+            // какие именно строки вставлять при сидировании.
             return new[]
             {
                 new BrushPreset
                 {
+                    Id = 1,
                     Name = "Карандаш",
                     Kind = BrushKind.Round,
                     Size = 2.5,
@@ -73,6 +80,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
                 },
                 new BrushPreset
                 {
+                    Id = 2,
                     Name = "Мягкая кисть",
                     Kind = BrushKind.Soft,
                     Size = 10.0,
@@ -82,6 +90,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
                 },
                 new BrushPreset
                 {
+                    Id = 3,
                     Name = "Аэрограф",
                     Kind = BrushKind.Spray,
                     Size = 16.0,
@@ -91,6 +100,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
                 },
                 new BrushPreset
                 {
+                    Id = 4,
                     Name = "Спрей-шум",
                     Kind = BrushKind.Spray,
                     Size = 28.0,
@@ -100,6 +110,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
                 },
                 new BrushPreset
                 {
+                    Id = 5,
                     Name = "Квадратная",
                     Kind = BrushKind.Square,
                     Size = 6.0,

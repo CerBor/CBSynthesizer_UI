@@ -7,6 +7,17 @@ namespace CBSynthesizer_UI.ViewModel.Services
     /// Ось X — время, ось Y — частота (сверху высокие), чернила — амплитуда.
     /// Результат — PCM16 моно 44100 Гц, готовый к воспроизведению.
     /// </summary>
+    /// 
+    /// Холст (W × H пикселей)
+    /// ↓ читаем «чернила» (насколько тёмный пиксель)
+    /// ↓ сглаживаем по времени (чтобы не было щелчков)
+    /// Для каждого столбца (кадра) холста:
+    ///   ↓ чернила → магнитуды бинов
+    ///   ↓ фаза бинов
+    ///   ↓ обратное БПФ → кусок звука (1024 сэмпла)
+    ///   ↓ складываем (overlap-add) с перекрытием 75%
+    ///   ↓
+    /// Готовый PCM16
     public static class SpectrogramSynth
     {
         public const int SampleRate = 44100;
@@ -15,6 +26,8 @@ namespace CBSynthesizer_UI.ViewModel.Services
         public const int FftSize = 1024;
 
         /// <summary>Шаг между кадрами: 75 % перекрытия.</summary>
+        // Кадр (frame) — это отрезок сигнала фиксированной длины, с которым выполняется одна операция БПФ.
+        // Сами перекрытия делаются, чтоб не было скачков на кадре при наматывании сэмплов на окружность. И поскольку hopsize < fftsize, частоты все равно будут учитываться.
         public const int HopSize = 256;
 
         // Сглаживание по оси времени: пиксель не включается мгновенно, иначе
@@ -22,14 +35,20 @@ namespace CBSynthesizer_UI.ViewModel.Services
         // Радиус 1 при шаге 256 даёт окно ~12 мс: щелчок снимает, ритм не мажет.
         private const int TimeKernelRadius = 1;
 
+        // Сглаживание нарисованных частот по времени, чтоб не было щелчка (гаусово приближение)
+        // level_smoothed[frame] = (1·level[frame-1] + 2·level[frame] + 1·level[frame+1]) / 4
         private static readonly int[] TimeKernel = { 1, 2, 1 };
         private const int TimeKernelSum = 4;
         private const int TimeKernelRounding = 2;
 
         // Громкость: чем больше чернил на холсте, тем громче клип.
         // target peak = PeakLevel * clamp(sqrt(meanInk * LoudnessReference), floor, 1).
+        // Теперь громкость зависит от плотности, а не константная.
         private const double LoudnessReference = 10.0;
+        // Мин. громкость
         private const double LoudnessFloor = 0.03;
+        // до какого значения нормализуется сигнал перед конвертацией в PCM16
+        // формула: double gain = PeakLevel * loudness / peak, где peak - реальный пик сигнала, PeakLevel * loudness - задаём целевую громкость, gain - множитель для всех сэмплов
         private const double PeakLevel = 0.85;
 
         /// <summary>Чернила ниже этого уровня (в 8-битной шкале) считаем бумагой.</summary>

@@ -15,7 +15,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
         public const string Extension = ".cbsp";
         public const string Filter = "Спектрограмма (*.cbsp)|*.cbsp|Все файлы|*.*";
 
-        // magic "CBSP" + version + flags + width + height
+        // magic "CBSP" + version + space + width + height
         private const int HeaderSize = 16;
         private const ushort Version = 1;
 

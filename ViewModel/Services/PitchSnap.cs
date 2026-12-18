@@ -36,6 +36,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
             => double.IsFinite(ReferencePitchHz) && ReferencePitchHz > 0 ? ReferencePitchHz : 440.0;
 
         /// <summary>Частота, соответствующая строке холста.</summary>
+        /// <summary>Даёт частоту (в герцах), соответствующую строке row на холсте высотой height.</summary>
         public double FrequencyOfRow(int row, int height)
         {
             // Как в SpectrogramSynth: при height <= 1 весь кадр — верхний бин.
@@ -43,11 +44,12 @@ namespace CBSynthesizer_UI.ViewModel.Services
 
             int clamped = Math.Clamp(row, 0, height - 1);
             double t = 1.0 - (double)clamped / (height - 1);
-            double bin = 1.0 + t * (SpectrumBins - 2);
+            double bin = 1.0 + t * (SpectrumBins - 2); // -2 т.к. надо чтоб было от 0 до 511.
             return bin * BinWidth;
         }
 
         /// <summary>Строка холста, ближайшая к частоте.</summary>
+        /// <summary>Обратная операция: даёт строку холста, ближайшую к заданной частоте.</summary>
         public int RowOfFrequency(double hz, int height)
         {
             if (height <= 1) return 0;
@@ -76,7 +78,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
 
         /// <summary>Частота MIDI-ноты в текущем строе.</summary>
         public double FrequencyOfMidi(int midiNote)
-            => SafeReference * Math.Pow(2.0, (midiNote - 69) / 12.0);
+            => SafeReference * Math.Pow(2.0, (midiNote - 69) / 12.0); // 69 это A4 - строй.
 
         /// <summary>Строка ближайшей к строке ноты.</summary>
         public int SnapRow(int row, int height)
@@ -87,6 +89,6 @@ namespace CBSynthesizer_UI.ViewModel.Services
 
         /// <summary>Подпись для подсказки: «A4 — 440.00 Гц».</summary>
         public string Describe(NoteHit note)
-            => $"{note.Name} — {note.Frequency.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)} Гц";
+            => $"{note.Name} — {note.Frequency.ToString("F2")} Гц";
     }
 }

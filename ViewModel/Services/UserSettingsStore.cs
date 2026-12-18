@@ -8,7 +8,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
     /// Пользовательские настройки UI, которые переживают перезапуск.
     /// Пока это только привязка к нотам и опорная частота строя.
     /// </summary>
-    public sealed class UserSettings
+    public class UserSettings
     {
         public bool PitchSnapEnabled { get; set; }
 
@@ -30,7 +30,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
     /// Отдельный файл, а не таблица в SQLite: база кистей создаётся через
     /// `EnsureCreated`, который не добавляет новые таблицы в существующий файл.
     /// </summary>
-    public sealed class JsonUserSettingsStore : IUserSettingsStore
+    public class JsonUserSettingsStore : IUserSettingsStore
     {
         private static readonly JsonSerializerOptions SerializerOptions = new()
         {

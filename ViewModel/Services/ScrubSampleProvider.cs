@@ -10,7 +10,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
     /// </summary>
     internal sealed class ScrubSampleProvider : ISampleProvider
     {
-        private readonly Func<short[]?> _source;
+        private readonly Func<short[]?> _source; // функция, откуда читается звук
         private readonly int _fragmentSamples;
         private readonly int _fadeSamples;
 
