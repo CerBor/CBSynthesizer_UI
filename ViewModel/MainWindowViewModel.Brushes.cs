@@ -12,7 +12,7 @@ namespace CBSynthesizer_UI.ViewModel
     /// </summary>
     public sealed partial class MainWindowViewModel
     {
-        private bool _syncingBrushUi;
+        private bool _syncingBrushUi; // т.е. пока я меняю поля, ничего другого не должно менять поля (проверка на всякий случай)
         private List<BrushPreset> _brushes = new List<BrushPreset>();
         private BrushPreset? _selectedBrush;
         private BrushKind _selectedBrushKind;
@@ -20,7 +20,7 @@ namespace CBSynthesizer_UI.ViewModel
         private double _brushSize = 2.5;
         private double _brushOpacity = 1.0;
         private double _brushFlow = 0.5;
-        private string _brushStatus = string.Empty;
+        private string _brushStatus = string.Empty; // "Кисть сохранена / удалена"
         private string _brushDbPath = string.Empty;
 
         /// <summary>Подписи типов отпечатка для ComboBox (Key — значение для привязки).</summary>
@@ -209,7 +209,8 @@ namespace CBSynthesizer_UI.ViewModel
         /// </summary>
         private void SaveBrush()
         {
-            string name = BrushName.Trim();
+            string name = BrushName.Trim(); // использую именно name, т.к. до добавления в БД есть только name, Id нет.
+            // Плюсом это довольно удобная система
             if (string.IsNullOrEmpty(name))
             {
                 DialogService.ShowInformation("Введите название кисти.", "Кисти");
