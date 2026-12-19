@@ -32,10 +32,7 @@ namespace CBSynthesizer_UI.ViewModel.Services
     /// </summary>
     public class JsonUserSettingsStore : IUserSettingsStore
     {
-        private static readonly JsonSerializerOptions SerializerOptions = new()
-        {
-            WriteIndented = true
-        };
+        private static readonly JsonSerializerOptions SerializerOptions = new();
 
         private readonly string _directoryPath;
 
