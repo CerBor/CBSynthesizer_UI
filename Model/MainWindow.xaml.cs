@@ -21,12 +21,12 @@ namespace CBSynthesizer_UI.Model
             DataContext = _viewModel;
         }
 
-        protected override void OnClosed(EventArgs e)
+        /*protected override void OnClosed(EventArgs e)
         {
             // отписываю события от ресурсоёмких элементов.
             _viewModel.Dispose();
             DataContext = null;
             base.OnClosed(e);
-        }
+        }*/
     }
 }

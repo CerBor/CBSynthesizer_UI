@@ -168,7 +168,7 @@ namespace CBSynthesizer_UI.ViewModel
             List<BrushPreset> items;
             using (var db = BrushDatabase.CreateContext())
             {
-                items = db.Brushes.AsNoTracking()
+                items = db.Brushes.AsNoTracking() // чтоб изменения автоматически не применялись
                     .OrderByDescending(b => b.IsBuiltIn)
                     .ThenBy(b => b.Id)
                     .ToList();
@@ -177,9 +177,9 @@ namespace CBSynthesizer_UI.ViewModel
             Brushes = items;
 
             BrushPreset? selected = null;
-            if (selectId.HasValue)
+            if (selectId != null)
                 selected = items.FirstOrDefault(b => b.Id == selectId.Value);
-            selected ??= items.FirstOrDefault();
+            selected ??= items.FirstOrDefault(); // if null then
 
             SelectedBrush = selected;
         }
@@ -204,6 +204,9 @@ namespace CBSynthesizer_UI.ViewModel
             }
         }
 
+        /// <summary>
+        /// Сохранение кисти в БД.
+        /// </summary>
         private void SaveBrush()
         {
             string name = BrushName.Trim();
