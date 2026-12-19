@@ -79,6 +79,9 @@ namespace CBSynthesizer_UI.ViewModel.Behaviors
             return collection;
         }
 
+        /// <summary>
+        /// Так как xaml мутирует существующее, но не создаёт коллекцию, нужны все эти выкрутасы. И т.к. dependencyproperty получает указатель как default, использую это.
+        /// </summary>
         public static void SetHotkeys(DependencyObject element, HotkeyCollection? value)
         {
             ArgumentNullException.ThrowIfNull(element);

@@ -6,7 +6,7 @@ using System.Threading;
 namespace CBSynthesizer_UI.ViewModel
 {
     /// <summary>
-    /// Спектрограмма целиком: сохранение/загрузка .cbsp, очистка холста,
+    /// Методы работы со спектрограммой: сохранение/загрузка .cbsp, очистка холста,
     /// превью и кеш PCM. Раньше это были обработчики кнопок в code-behind.
     /// </summary>
     public sealed partial class MainWindowViewModel

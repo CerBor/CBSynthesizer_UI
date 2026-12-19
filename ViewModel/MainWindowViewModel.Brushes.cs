@@ -53,6 +53,7 @@ namespace CBSynthesizer_UI.ViewModel
             }
         }
 
+        // какой след оставляет кисть.
         public BrushKind SelectedBrushKind
         {
             get => _selectedBrushKind;

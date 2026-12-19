@@ -44,7 +44,6 @@
 
         <StackPanel Grid.Row="0" Grid.ColumnSpan="3" HorizontalAlignment="Center" Orientation="Horizontal">
             <Label Content="CBSynthesizer" FontSize="16" FontWeight="Bold" />
-            <Label Content="спектрограмма и синтез" Foreground="Gray" />
         </StackPanel>
 
         <!-- ===== Кисти ===== -->
@@ -125,8 +124,8 @@
                 <Slider Minimum="0.05" Maximum="1"
                         Value="{Binding EraserOpacity, Mode=TwoWay}" />
 
-                <TextBlock Text="1 — стирает полностью, меньше — постепенно"
-                           FontSize="10" Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock Text=""
+                           FontSize="10" Margin="0,4,0,0" />
             </StackPanel>
 
             <TextBlock FontSize="10" Foreground="Gray"
@@ -160,6 +159,7 @@
                           beh:HorizontalWheelScroll.IsEnabled="True"
                           beh:ZoomWheel.Command="{Binding ZoomCommand}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top">
+            <!-- Линейка времени -->
             <Canvas Height="22" Margin="0,0,0,2"
                     Width="{Binding CanvasDisplayWidth}"
                     Background="#FF1E1E1E" ClipToBounds="True" Cursor="SizeWE"
@@ -174,12 +174,12 @@
                               IsHitTestVisible="False">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <Canvas />
+                            <Canvas /> <!-- панель, на которой рисуются деления, т.к. распологаем по x-ам -->
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemContainerStyle>
                         <Style TargetType="ContentPresenter">
-                            <Setter Property="Canvas.Left" Value="{Binding X}" />
+                            <Setter Property="Canvas.Left" Value="{Binding X}" /> <!-- то самое расположение -->
                         </Style>
                     </ItemsControl.ItemContainerStyle>
                     <ItemsControl.ItemTemplate>
@@ -190,6 +190,7 @@
                                 <TextBlock Text="{Binding Label}" FontSize="9"
                                            Foreground="#FFC8C8C8"
                                            Canvas.Left="3" Canvas.Top="0" />
+                                <!-- внешний вид засечки -->
                             </Canvas>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -202,6 +203,7 @@
             </Canvas>
 
             <Grid>
+                <!-- сама область для рисования -->
                 <Image Width="{Binding CanvasDisplayWidth}"
                        Height="{Binding CanvasDisplayHeight}"
                        Source="{Binding CanvasImage}"
@@ -211,6 +213,7 @@
                        beh:MouseInput.MoveCommand="{Binding CanvasMoveCommand}"
                        beh:MouseInput.UpCommand="{Binding CanvasUpCommand}"
                        beh:MouseInput.LeaveCommand="{Binding CanvasLeaveCommand}" />
+                <!-- тоже для абсолютного позиционирования -->
                 <Canvas ClipToBounds="True"
                         IsHitTestVisible="False"
                         beh:SizeWatcher.Command="{Binding OverlaySizeCommand}">
@@ -226,6 +229,7 @@
             </Grid>
                 </StackPanel>
             </ScrollViewer>
+            <!-- Нота и герцы у выделенной строки -->
             <Border Grid.Row="1"
                     Background="#CC101010" CornerRadius="3" Padding="6,2"
                     HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
